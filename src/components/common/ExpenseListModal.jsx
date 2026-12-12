@@ -137,7 +137,7 @@ export const ExpenseListModal = ({
                   )}
                   {onDeleteExpense && (
                     <button
-                      onClick={() => onDeleteExpense(expense.id)}
+                      onClick={() => onDeleteExpense(expense.id, expense)}
                       className="p-1 rounded text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                       title="Delete"
                     >

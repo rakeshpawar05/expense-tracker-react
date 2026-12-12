@@ -9,6 +9,7 @@ import { Search, Filter, Loader2, Plus, Sparkles, Inbox } from 'lucide-react';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { EditExpenseModal } from '../components/expenses/EditExpenseModal';
 import { AiSmartExpenseBar } from '../components/expenses/AiSmartExpenseBar';
+import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
 
 export const ExpensesPage = () => {
   const { userDetails, currentYearMonth } = useAuth();
@@ -18,6 +19,7 @@ export const ExpensesPage = () => {
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [modalInitialData, setModalInitialData] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
+  const [deletingExpense, setDeletingExpense] = useState(null);
 
   const handleOpenModalWithData = (data) => {
     setModalInitialData(data);
@@ -177,11 +179,7 @@ export const ExpensesPage = () => {
                       key={expense.id}
                       expense={expense}
                       onEdit={(exp) => setEditingExpense(exp)}
-                      onDelete={(id) => {
-                        if (window.confirm('Delete this expense?')) {
-                          deleteMutation.mutate(id);
-                        }
-                      }}
+                      onDelete={(id, exp) => setDeletingExpense(exp || { id })}
                     />
                   ))}
                 </div>
@@ -225,6 +223,24 @@ export const ExpensesPage = () => {
         isOpen={Boolean(editingExpense)}
         onClose={() => setEditingExpense(null)}
         expense={editingExpense}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deletingExpense)}
+        onClose={() => setDeletingExpense(null)}
+        title="Delete Expense"
+        itemName={
+          deletingExpense?.description
+            ? `${deletingExpense.description}${deletingExpense.amount ? ` (₹${deletingExpense.amount.toLocaleString('en-IN')})` : ''}`
+            : 'this expense'
+        }
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (!deletingExpense?.id) return;
+          deleteMutation.mutate(deletingExpense.id, {
+            onSuccess: () => setDeletingExpense(null),
+          });
+        }}
       />
     </div>
   );

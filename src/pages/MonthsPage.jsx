@@ -7,6 +7,7 @@ import { deleteExpense } from '../api/expenseApi';
 import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
 import { ExpenseListModal } from '../components/common/ExpenseListModal';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { EditExpenseModal } from '../components/expenses/EditExpenseModal';
@@ -25,6 +26,7 @@ export const MonthsPage = () => {
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const { data: months = [], isLoading } = useQuery({
     queryKey: ['months', userDetails?.userId],
@@ -219,11 +221,15 @@ export const MonthsPage = () => {
                         <Edit3 size={15} />
                       </button>
                       <button
-                        onClick={() => {
-                          if (window.confirm(`Delete month cycle "${m.name}"?`)) {
-                            deleteMutation.mutate(m.id);
-                          }
-                        }}
+                        onClick={() =>
+                          setConfirmDelete({
+                            type: 'month',
+                            id: m.id,
+                            name: formatMonthLabel(m.yearMonth, m.name),
+                            title: 'Delete Month Cycle',
+                            message: 'This will permanently delete this month cycle along with all its categories and expenses.',
+                          })
+                        }
                         title="Delete Month Cycle"
                         className="p-1.5 text-slate-400 hover:text-rose-400 transition"
                       >
@@ -352,11 +358,17 @@ export const MonthsPage = () => {
           onEditExpense={(expense) => {
             setEditingExpense(expense);
           }}
-          onDeleteExpense={(expenseId) => {
-            if (window.confirm('Delete this expense?')) {
-              deleteExpenseMutation.mutate(expenseId);
-            }
-          }}
+          onDeleteExpense={(expenseId, exp) =>
+            setConfirmDelete({
+              type: 'expense',
+              id: expenseId,
+              name: exp?.description
+                ? `${exp.description}${exp.amount ? ` (₹${exp.amount.toLocaleString('en-IN')})` : ''}`
+                : 'this expense',
+              title: 'Delete Expense',
+              message: 'This action is permanent and cannot be undone.',
+            })
+          }
         />
       )}
 
@@ -373,6 +385,22 @@ export const MonthsPage = () => {
         isOpen={Boolean(editingExpense)}
         onClose={() => setEditingExpense(null)}
         expense={editingExpense}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        title={confirmDelete?.title}
+        itemName={confirmDelete?.name}
+        message={confirmDelete?.message}
+        loading={deleteMutation.isPending || deleteExpenseMutation.isPending}
+        onConfirm={() => {
+          if (!confirmDelete?.id) return;
+          const mutation = confirmDelete.type === 'month' ? deleteMutation : deleteExpenseMutation;
+          mutation.mutate(confirmDelete.id, {
+            onSuccess: () => setConfirmDelete(null),
+          });
+        }}
       />
     </div>
   );

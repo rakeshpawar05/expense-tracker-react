@@ -54,7 +54,7 @@ export const ExpenseCard = ({ expense, onEdit, onDelete }) => {
 
           {onDelete && (
             <button
-              onClick={() => onDelete(expense.id)}
+              onClick={() => onDelete(expense.id, expense)}
               title="Delete Expense"
               className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition opacity-0 group-hover:opacity-100"
             >

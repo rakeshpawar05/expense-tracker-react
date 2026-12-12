@@ -6,6 +6,7 @@ import { deleteExpense } from '../api/expenseApi';
 import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
 import { ExpenseListModal } from '../components/common/ExpenseListModal';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { EditExpenseModal } from '../components/expenses/EditExpenseModal';
@@ -20,6 +21,7 @@ export const EventsPage = () => {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [addExpenseEvent, setAddExpenseEvent] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const { data: events = [], isLoading } = useQuery({
     queryKey: ['events', userDetails?.userId],
@@ -141,9 +143,13 @@ export const EventsPage = () => {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
-                      if (window.confirm(`Delete event "${ev.name}"?`)) {
-                        deleteMutation.mutate(ev.id);
-                      }
+                      setConfirmDelete({
+                        type: 'event',
+                        id: ev.id,
+                        name: ev.name,
+                        title: 'Delete Event Tag',
+                        message: 'This event tag will be permanently deleted (existing expenses will be untagged).',
+                      });
                     }}
                     title="Delete Event"
                     className="p-1.5 text-slate-500 hover:text-rose-400 transition opacity-0 group-hover:opacity-100"
@@ -212,11 +218,17 @@ export const EventsPage = () => {
           onEditExpense={(expense) => {
             setEditingExpense(expense);
           }}
-          onDeleteExpense={(expenseId) => {
-            if (window.confirm('Delete this expense?')) {
-              deleteExpenseMutation.mutate(expenseId);
-            }
-          }}
+          onDeleteExpense={(expenseId, exp) =>
+            setConfirmDelete({
+              type: 'expense',
+              id: expenseId,
+              name: exp?.description
+                ? `${exp.description}${exp.amount ? ` (₹${exp.amount.toLocaleString('en-IN')})` : ''}`
+                : 'this expense',
+              title: 'Delete Expense',
+              message: 'This action is permanent and cannot be undone.',
+            })
+          }
         />
       )}
 
@@ -234,6 +246,22 @@ export const EventsPage = () => {
         isOpen={Boolean(editingExpense)}
         onClose={() => setEditingExpense(null)}
         expense={editingExpense}
+      />
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(confirmDelete)}
+        onClose={() => setConfirmDelete(null)}
+        title={confirmDelete?.title}
+        itemName={confirmDelete?.name}
+        message={confirmDelete?.message}
+        loading={deleteMutation.isPending || deleteExpenseMutation.isPending}
+        onConfirm={() => {
+          if (!confirmDelete?.id) return;
+          const mutation = confirmDelete.type === 'event' ? deleteMutation : deleteExpenseMutation;
+          mutation.mutate(confirmDelete.id, {
+            onSuccess: () => setConfirmDelete(null),
+          });
+        }}
       />
     </div>
   );

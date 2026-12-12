@@ -5,6 +5,7 @@ import { getSavingsApi, createSavingApi, deleteSavingApi } from '../api/savingAp
 import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
 import { Badge } from '../components/common/Badge';
 import { PiggyBank, Plus, Trash2, Calendar, Target } from 'lucide-react';
 
@@ -16,6 +17,7 @@ export const SavingsPage = () => {
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [deletingSaving, setDeletingSaving] = useState(null);
 
   const { data: savings = [], isLoading } = useQuery({
     queryKey: ['savings', userDetails?.userId, currentYearMonth],
@@ -131,11 +133,8 @@ export const SavingsPage = () => {
                   +₹{item.amount.toLocaleString('en-IN')}
                 </span>
                 <button
-                  onClick={() => {
-                    if (window.confirm('Delete saving entry?')) {
-                      deleteMutation.mutate(item.id);
-                    }
-                  }}
+                  onClick={() => setDeletingSaving(item)}
+                  title="Delete Saving"
                   className="p-1.5 text-slate-500 hover:text-rose-400 transition opacity-0 group-hover:opacity-100"
                 >
                   <Trash2 size={15} />
@@ -197,6 +196,24 @@ export const SavingsPage = () => {
           </div>
         </form>
       </Modal>
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deletingSaving)}
+        onClose={() => setDeletingSaving(null)}
+        title="Delete Saving Entry"
+        itemName={
+          deletingSaving?.description
+            ? `${deletingSaving.description}${deletingSaving.amount ? ` (₹${deletingSaving.amount.toLocaleString('en-IN')})` : ''}`
+            : 'this saving entry'
+        }
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (!deletingSaving?.id) return;
+          deleteMutation.mutate(deletingSaving.id, {
+            onSuccess: () => setDeletingSaving(null),
+          });
+        }}
+      />
     </div>
   );
 };

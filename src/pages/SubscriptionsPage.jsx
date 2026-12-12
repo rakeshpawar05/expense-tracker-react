@@ -13,6 +13,7 @@ import { getCategoriesApi } from '../api/categoryApi';
 import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
+import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
 import { Badge } from '../components/common/Badge';
 import {
   CreditCard,
@@ -66,6 +67,7 @@ export const SubscriptionsPage = () => {
 
   // Logging animation state
   const [loggingId, setLoggingId] = useState(null);
+  const [deletingSub, setDeletingSub] = useState(null);
 
   // Fetch subscriptions
   const { data: summary, isLoading, isFetching, refetch } = useQuery({
@@ -444,11 +446,7 @@ export const SubscriptionsPage = () => {
                           <Edit3 size={15} />
                         </button>
                         <button
-                          onClick={() => {
-                            if (window.confirm(`Delete subscription "${sub.name}"?`)) {
-                              deleteMutation.mutate(sub.id);
-                            }
-                          }}
+                          onClick={() => setDeletingSub(sub)}
                           title="Delete"
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition"
                         >
@@ -691,6 +689,20 @@ export const SubscriptionsPage = () => {
           </form>
         </div>
       </Modal>
+
+      <ConfirmDeleteModal
+        isOpen={Boolean(deletingSub)}
+        onClose={() => setDeletingSub(null)}
+        title="Delete Subscription"
+        itemName={deletingSub?.name}
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (!deletingSub?.id) return;
+          deleteMutation.mutate(deletingSub.id, {
+            onSuccess: () => setDeletingSub(null),
+          });
+        }}
+      />
     </div>
   );
 };
