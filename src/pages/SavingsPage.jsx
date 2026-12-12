@@ -135,7 +135,7 @@ export const SavingsPage = () => {
                 <button
                   onClick={() => setDeletingSaving(item)}
                   title="Delete Saving"
-                  className="p-1.5 text-slate-500 hover:text-rose-400 transition opacity-0 group-hover:opacity-100"
+                  className="p-1.5 text-slate-500 hover:text-rose-400 transition opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
                 >
                   <Trash2 size={15} />
                 </button>

@@ -46,7 +46,7 @@ export const ExpenseCard = ({ expense, onEdit, onDelete }) => {
             <button
               onClick={() => onEdit(expense)}
               title="Edit Expense"
-              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-300 hover:bg-indigo-500/10 transition opacity-0 group-hover:opacity-100"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-300 hover:bg-indigo-500/10 transition opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
             >
               <Edit3 size={15} />
             </button>
@@ -56,7 +56,7 @@ export const ExpenseCard = ({ expense, onEdit, onDelete }) => {
             <button
               onClick={() => onDelete(expense.id, expense)}
               title="Delete Expense"
-              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition opacity-0 group-hover:opacity-100"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
             >
               <Trash2 size={15} />
             </button>

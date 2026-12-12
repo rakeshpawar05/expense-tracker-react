@@ -196,7 +196,7 @@ export const ChatbotPage = () => {
                       <button
                         onClick={() => handleCopy(msg.id, msg.text)}
                         title="Copy message"
-                        className="opacity-0 group-hover:opacity-100 hover:text-indigo-300 transition-opacity ml-1"
+                        className="opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:text-indigo-300 transition-opacity ml-1"
                       >
                         {copiedId === msg.id ? (
                           <span className="flex items-center gap-1 text-emerald-400">
