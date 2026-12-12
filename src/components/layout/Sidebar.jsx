@@ -9,6 +9,7 @@ import {
   Calendar,
   PartyPopper,
   Sparkles,
+  UserCircle,
   LogOut,
   Radio,
   X
@@ -26,6 +27,7 @@ const navItems = [
   { to: '/months', label: 'Months', icon: Calendar },
   { to: '/events', label: 'Events', icon: PartyPopper },
   { to: '/chatbot', label: 'AI Assistant', icon: Sparkles, badge: 'AI' },
+  { to: '/profile', label: 'Profile', icon: UserCircle },
 ];
 
 export const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
@@ -138,23 +140,33 @@ export const Sidebar = ({ isMobileOpen, onCloseMobile }) => {
           </div>
 
           {/* User Account & Logout */}
-          <div className="flex items-center justify-between px-2">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-slate-700 to-slate-600 flex items-center justify-center text-white font-bold text-xs uppercase flex-shrink-0">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <NavLink
+              to="/profile"
+              onClick={onCloseMobile}
+              title="Open Profile & Security"
+              className={({ isActive }) =>
+                clsx(
+                  'flex items-center gap-2.5 min-w-0 flex-1 p-1.5 rounded-xl transition',
+                  isActive ? 'bg-indigo-600/20' : 'hover:bg-slate-800/60'
+                )
+              }
+            >
+              <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white font-bold text-xs uppercase flex-shrink-0">
                 {userDetails?.name ? userDetails.name.charAt(0) : 'U'}
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-white truncate">
                   {userDetails?.name || 'User'}
                 </p>
-                <p className="text-[10px] text-slate-400 truncate">Online</p>
+                <p className="text-[10px] text-slate-400 truncate">Manage Profile</p>
               </div>
-            </div>
+            </NavLink>
 
             <button
               onClick={logout}
               title="Sign out"
-              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition flex-shrink-0"
             >
               <LogOut size={16} />
             </button>

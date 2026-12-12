@@ -74,6 +74,7 @@ export const AuthProvider = ({ children }) => {
     const user = {
       userId: data.userId,
       name: data.name,
+      email: data.email || credentials.userName || '',
       token: data.token,
     };
     setUserDetails(user);
@@ -88,6 +89,14 @@ export const AuthProvider = ({ children }) => {
 
     await fetchMonths(data.userId);
     return data;
+  };
+
+  const updateUserName = (newName) => {
+    setUserDetails((prev) => {
+      const updated = { ...prev, name: newName };
+      localStorage.setItem('userDetails', JSON.stringify(updated));
+      return updated;
+    });
   };
 
   const logout = () => {
@@ -106,6 +115,7 @@ export const AuthProvider = ({ children }) => {
         setCurrentYearMonth,
         availableMonths,
         fetchMonths,
+        updateUserName,
         login,
         logout,
         loadingMonths,

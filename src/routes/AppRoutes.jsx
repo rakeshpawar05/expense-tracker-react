@@ -12,6 +12,7 @@ import { CategoriesPage } from '../pages/CategoriesPage';
 import { MonthsPage } from '../pages/MonthsPage';
 import { EventsPage } from '../pages/EventsPage';
 import { ChatbotPage } from '../pages/ChatbotPage';
+import { ProfilePage } from '../pages/ProfilePage';
 
 export const AppRoutes = () => {
   return (
@@ -31,6 +32,7 @@ export const AppRoutes = () => {
           <Route path="/months" element={<MonthsPage />} />
           <Route path="/events" element={<EventsPage />} />
           <Route path="/chatbot" element={<ChatbotPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
         </Route>
       </Route>
 
