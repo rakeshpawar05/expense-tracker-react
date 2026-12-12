@@ -81,6 +81,7 @@ export const DashboardPage = () => {
         <KpiCard
           title="Total Transactions"
           amount={totalTransactions}
+          isCurrency={false}
           subtitle="Recorded this month"
           icon={Activity}
           variant="amber"

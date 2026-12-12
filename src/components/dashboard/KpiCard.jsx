@@ -10,6 +10,7 @@ export const KpiCard = ({
   variant = 'indigo',
   badgeText,
   badgeVariant = 'positive',
+  isCurrency = true,
 }) => {
   const colorMap = {
     indigo: {
@@ -45,7 +46,7 @@ export const KpiCard = ({
           </span>
           <h3 className="text-2xl font-bold tracking-tight text-white mt-1">
             {typeof amount === 'number'
-              ? `₹${amount.toLocaleString('en-IN')}`
+              ? `${isCurrency ? '₹' : ''}${amount.toLocaleString('en-IN')}`
               : amount}
           </h3>
         </div>
