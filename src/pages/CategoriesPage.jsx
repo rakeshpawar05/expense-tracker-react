@@ -7,9 +7,12 @@ import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
+import { QueryErrorCard, InlineErrorBanner } from '../components/common/QueryErrorCard';
 import { ExpenseListModal } from '../components/common/ExpenseListModal';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { EditExpenseModal } from '../components/expenses/EditExpenseModal';
+import { formatYearMonthDisplay } from '../utils/dateFormat';
+import { invalidateFinancialQueries, getApiErrorMessage } from '../utils/queryInvalidation';
 import { Tags, Plus, Trash2, ArrowUpRight, ChevronRight, Sparkles } from 'lucide-react';
 
 export const CategoriesPage = () => {
@@ -22,8 +25,9 @@ export const CategoriesPage = () => {
   const [addExpenseCategory, setAddExpenseCategory] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [formError, setFormError] = useState('');
 
-  const { data: categories = [], isLoading } = useQuery({
+  const { data: categories = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['categories', userDetails?.userId, currentYearMonth],
     queryFn: async () => {
       const res = await getCategoriesApi(userDetails.userId, currentYearMonth);
@@ -40,16 +44,20 @@ export const CategoriesPage = () => {
         yearMonth: currentYearMonth,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
+      setFormError('');
+      invalidateFinancialQueries(queryClient);
       setIsAddOpen(false);
       setCategoryName('');
+    },
+    onError: (err) => {
+      setFormError(getApiErrorMessage(err, 'Failed to create category. Please try again.'));
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => deleteCategoryApi(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
+      invalidateFinancialQueries(queryClient);
       if (selectedCategory?.id) {
         setSelectedCategory(null);
       }
@@ -59,9 +67,7 @@ export const CategoriesPage = () => {
   const deleteExpenseMutation = useMutation({
     mutationFn: (id) => deleteExpense(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      invalidateFinancialQueries(queryClient);
     },
   });
 
@@ -82,11 +88,16 @@ export const CategoriesPage = () => {
         <div>
           <h1 className="text-lg font-bold text-white tracking-tight">Spending Categories</h1>
           <p className="text-xs text-slate-400">
-            Click any category to inspect its expenses for {currentYearMonth}
+            Click any category to inspect its expenses for {formatYearMonthDisplay(currentYearMonth)}
           </p>
         </div>
 
-        <Button onClick={() => setIsAddOpen(true)}>
+        <Button
+          onClick={() => {
+            setFormError('');
+            setIsAddOpen(true);
+          }}
+        >
           <Plus size={16} />
           <span>New Category</span>
         </Button>
@@ -95,6 +106,14 @@ export const CategoriesPage = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {isLoading ? (
           <p className="text-xs text-slate-400 col-span-3 text-center py-8">Loading categories...</p>
+        ) : isError ? (
+          <div className="col-span-3">
+            <QueryErrorCard
+              title="Could not load categories"
+              message="There was an error fetching categories for this billing cycle."
+              onRetry={refetch}
+            />
+          </div>
         ) : categories.length === 0 ? (
           <GlassCard className="col-span-3 text-center py-12">
             <p className="text-xs text-slate-400 mb-3">No categories defined for this month yet.</p>
@@ -173,6 +192,7 @@ export const CategoriesPage = () => {
       {/* Add New Category Modal */}
       <Modal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} title="Create New Category">
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <InlineErrorBanner message={formError} onDismiss={() => setFormError('')} />
           <div>
             <label className="block text-slate-400 font-medium mb-1.5">Category Name *</label>
             <input
@@ -202,7 +222,7 @@ export const CategoriesPage = () => {
           isOpen={Boolean(activeSelectedCategory)}
           onClose={() => setSelectedCategory(null)}
           title={`Category: ${activeSelectedCategory.name}`}
-          subtitle={`Billing cycle: ${currentYearMonth}`}
+          subtitle={`Billing cycle: ${formatYearMonthDisplay(currentYearMonth)}`}
           badgeText="Category Expenses"
           badgeVariant="primary"
           expenses={activeSelectedCategory.expenses || []}

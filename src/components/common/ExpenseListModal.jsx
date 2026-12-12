@@ -81,6 +81,7 @@ export const ExpenseListModal = ({
             userId={userDetails?.userId}
             currentYearMonth={monthData.yearMonth || monthData.name}
             availableMonths={availableMonths}
+            storageKey="expenseflow_modal_mom_ai_collapsed"
           />
         )}
 

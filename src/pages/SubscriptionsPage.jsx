@@ -14,7 +14,10 @@ import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
+import { QueryErrorCard, InlineErrorBanner } from '../components/common/QueryErrorCard';
 import { Badge } from '../components/common/Badge';
+import { formatYearMonthDisplay } from '../utils/dateFormat';
+import { invalidateFinancialQueries, getApiErrorMessage } from '../utils/queryInvalidation';
 import {
   CreditCard,
   Plus,
@@ -50,7 +53,7 @@ const PRESETS = [
 ];
 
 export const SubscriptionsPage = () => {
-  const { userDetails, currentYearMonth } = useAuth();
+  const { userDetails, currentYearMonth, fetchMonths } = useAuth();
   const queryClient = useQueryClient();
 
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -68,9 +71,10 @@ export const SubscriptionsPage = () => {
   // Logging animation state
   const [loggingId, setLoggingId] = useState(null);
   const [deletingSub, setDeletingSub] = useState(null);
+  const [formError, setFormError] = useState('');
 
   // Fetch subscriptions
-  const { data: summary, isLoading, isFetching, refetch } = useQuery({
+  const { data: summary, isLoading, isFetching, isError, refetch } = useQuery({
     queryKey: ['subscriptions', userDetails?.userId, currentYearMonth],
     queryFn: async () => {
       const res = await getSubscriptionsApi({
@@ -95,16 +99,24 @@ export const SubscriptionsPage = () => {
   const createMutation = useMutation({
     mutationFn: (subData) => createSubscriptionApi(subData),
     onSuccess: () => {
+      setFormError('');
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
       closeModal();
+    },
+    onError: (err) => {
+      setFormError(getApiErrorMessage(err, 'Failed to save subscription. Please try again.'));
     },
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => updateSubscriptionApi(id, data),
     onSuccess: () => {
+      setFormError('');
       queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
       closeModal();
+    },
+    onError: (err) => {
+      setFormError(getApiErrorMessage(err, 'Failed to update subscription. Please try again.'));
     },
   });
 
@@ -132,11 +144,8 @@ export const SubscriptionsPage = () => {
       setLoggingId(subId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
-      queryClient.invalidateQueries({ queryKey: ['months'] });
+      invalidateFinancialQueries(queryClient, { includeSubscriptions: true });
+      fetchMonths(userDetails.userId);
     },
     onSettled: () => {
       setLoggingId(null);
@@ -144,6 +153,7 @@ export const SubscriptionsPage = () => {
   });
 
   const openCreateModal = () => {
+    setFormError('');
     setEditingSub(null);
     setName('');
     setAmount('');
@@ -156,6 +166,7 @@ export const SubscriptionsPage = () => {
   };
 
   const openEditModal = (sub) => {
+    setFormError('');
     setEditingSub(sub);
     setName(sub.name || '');
     setAmount(String(sub.amount || ''));
@@ -219,7 +230,7 @@ export const SubscriptionsPage = () => {
           </h1>
           <p className="text-xs text-slate-400">
             Track fixed commitments, renewal dates, and 1-click log recurring outflows for{' '}
-            <span className="text-indigo-300 font-semibold">{currentYearMonth}</span>
+            <span className="text-indigo-300 font-semibold">{formatYearMonthDisplay(currentYearMonth)}</span>
           </p>
         </div>
 
@@ -375,6 +386,12 @@ export const SubscriptionsPage = () => {
             <Loader2 size={24} className="animate-spin text-indigo-400 mx-auto mb-2" />
             <p className="text-xs text-slate-400">Loading your subscriptions & fixed bills...</p>
           </div>
+        ) : isError ? (
+          <QueryErrorCard
+            title="Could not load subscriptions"
+            message="There was an error fetching your recurring bills."
+            onRetry={refetch}
+          />
         ) : subscriptions.length === 0 ? (
           <GlassCard className="text-center py-14">
             <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto mb-3">
@@ -512,7 +529,7 @@ export const SubscriptionsPage = () => {
                     {sub.isLoggedThisMonth ? (
                       <div className="w-full py-2 px-3 rounded-xl bg-emerald-950/20 border border-emerald-500/30 text-emerald-300 text-xs font-medium flex items-center justify-center gap-1.5">
                         <Check size={13} className="text-emerald-400" />
-                        <span>Recorded in {currentYearMonth} Expenses</span>
+                        <span>Recorded in {formatYearMonthDisplay(currentYearMonth)} Expenses</span>
                       </div>
                     ) : (
                       <Button
@@ -527,7 +544,7 @@ export const SubscriptionsPage = () => {
                         ) : (
                           <Zap size={13} className="text-indigo-400 group-hover:scale-110" />
                         )}
-                        <span>Log to {currentYearMonth} Expenses</span>
+                        <span>Log to {formatYearMonthDisplay(currentYearMonth)} Expenses</span>
                       </Button>
                     )}
                   </div>
@@ -546,6 +563,7 @@ export const SubscriptionsPage = () => {
         maxWidth="max-w-xl"
       >
         <div className="space-y-4">
+          <InlineErrorBanner message={formError} onDismiss={() => setFormError('')} />
           {/* Quick Presets for New Subscriptions */}
           {!editingSub && (
             <div className="space-y-1.5">

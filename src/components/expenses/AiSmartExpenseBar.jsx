@@ -6,6 +6,8 @@ import { createExpense } from '../../api/expenseApi';
 import { GlassCard } from '../common/GlassCard';
 import { Button } from '../common/Button';
 import { Badge } from '../common/Badge';
+import { InlineErrorBanner } from '../common/QueryErrorCard';
+import { invalidateFinancialQueries, getApiErrorMessage } from '../../utils/queryInvalidation';
 import {
   Sparkles,
   ArrowRight,
@@ -35,6 +37,7 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
   const [saving, setSaving] = useState(false);
   const [parsedResult, setParsedResult] = useState(null);
   const [successMsg, setSuccessMsg] = useState(null);
+  const [errorMsg, setErrorMsg] = useState(null);
 
   const handleParse = async (customText) => {
     const textToParse = (customText || input).trim();
@@ -44,6 +47,7 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
       setParsing(true);
       setParsedResult(null);
       setSuccessMsg(null);
+      setErrorMsg(null);
 
       const res = await parseExpenseTextApi({
         userId: userDetails?.userId,
@@ -55,11 +59,11 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
       if (res.data && res.data.description && res.data.amount) {
         setParsedResult(res.data);
       } else {
-        alert('Could not detect amount or description. Please try with more details.');
+        setErrorMsg('Could not detect amount or description. Please try with more details.');
       }
     } catch (err) {
       console.error('Failed to parse text:', err);
-      alert('Failed to parse text. Please ensure backend is reachable.');
+      setErrorMsg(getApiErrorMessage(err, 'Failed to parse text. Please ensure the backend is reachable.'));
     } finally {
       setParsing(false);
     }
@@ -70,6 +74,7 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
 
     try {
       setSaving(true);
+      setErrorMsg(null);
       const expenseYearMonth =
         parsedResult.date && /^\d{4}-\d{2}-\d{2}$/.test(parsedResult.date)
           ? parsedResult.date.slice(0, 7)
@@ -85,13 +90,7 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
         yearMonth: expenseYearMonth,
       });
 
-      // Invalidate queries so feed, dashboard, categories, events, and AI insight update
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
-      queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['months'] });
-      queryClient.invalidateQueries({ queryKey: ['aiMonthlyInsight'] });
+      invalidateFinancialQueries(queryClient);
       await fetchMonths(userDetails.userId);
 
       setSuccessMsg(`Logged "${parsedResult.description}" for ₹${parsedResult.amount.toLocaleString('en-IN')}!`);
@@ -101,7 +100,7 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
       setTimeout(() => setSuccessMsg(null), 4000);
     } catch (err) {
       console.error('Failed to save parsed expense:', err);
-      alert('Failed to save expense. Please try again.');
+      setErrorMsg(getApiErrorMessage(err, 'Failed to save expense. Please try again.'));
     } finally {
       setSaving(false);
     }
@@ -199,6 +198,9 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
           ))}
         </div>
       )}
+
+      {/* Error Notification Banner */}
+      <InlineErrorBanner message={errorMsg} onDismiss={() => setErrorMsg(null)} />
 
       {/* Success Notification Banner */}
       {successMsg && (

@@ -15,6 +15,7 @@ const PALETTE = [
 
 export const CategoryDonut = ({ categories = [], totalExpense = 0 }) => {
   const [hoveredIdx, setHoveredIdx] = useState(null);
+  const [pinnedIdx, setPinnedIdx] = useState(null);
 
   if (!categories || categories.length === 0 || totalExpense <= 0) {
     return (
@@ -47,7 +48,8 @@ export const CategoryDonut = ({ categories = [], totalExpense = 0 }) => {
     };
   });
 
-  const activeCategory = hoveredIdx !== null ? segments[hoveredIdx] : null;
+  const activeIdx = hoveredIdx !== null ? hoveredIdx : pinnedIdx;
+  const activeCategory = activeIdx !== null ? segments[activeIdx] : null;
 
   return (
     <GlassCard className="flex flex-col justify-between p-6">
@@ -75,12 +77,13 @@ export const CategoryDonut = ({ categories = [], totalExpense = 0 }) => {
               r="15.91549430918954"
               fill="transparent"
               stroke={seg.color}
-              strokeWidth={hoveredIdx === idx ? '5.5' : '4.5'}
+              strokeWidth={activeIdx === idx ? '5.5' : '4.5'}
               strokeDasharray={seg.dashArray}
               strokeDashoffset={seg.dashOffset}
               className="cursor-pointer transition-all duration-200"
               onMouseEnter={() => setHoveredIdx(idx)}
               onMouseLeave={() => setHoveredIdx(null)}
+              onClick={() => setPinnedIdx((prev) => (prev === idx ? null : idx))}
             />
           ))}
         </svg>
@@ -107,8 +110,9 @@ export const CategoryDonut = ({ categories = [], totalExpense = 0 }) => {
             key={seg.name}
             onMouseEnter={() => setHoveredIdx(idx)}
             onMouseLeave={() => setHoveredIdx(null)}
+            onClick={() => setPinnedIdx((prev) => (prev === idx ? null : idx))}
             className={`flex items-center justify-between text-xs p-2 rounded-xl transition cursor-pointer ${
-              hoveredIdx === idx ? 'bg-slate-800/80 border border-slate-700' : 'hover:bg-slate-800/40'
+              activeIdx === idx ? 'bg-slate-800/80 border border-slate-700' : 'hover:bg-slate-800/40'
             }`}
           >
             <div className="flex items-center gap-2.5 min-w-0">

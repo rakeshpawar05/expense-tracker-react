@@ -8,6 +8,9 @@ import { parseExpenseTextApi } from '../../api/aiApi';
 import { useAuth } from '../../context/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Sparkles, Wand2, Loader2 } from 'lucide-react';
+import { InlineErrorBanner } from '../common/QueryErrorCard';
+import { getDefaultDateForYearMonth } from '../../utils/dateFormat';
+import { invalidateFinancialQueries, getApiErrorMessage } from '../../utils/queryInvalidation';
 
 export const AddExpenseModal = ({
   isOpen,
@@ -24,23 +27,36 @@ export const AddExpenseModal = ({
 
   const [description, setDescription] = useState('');
   const [amount, setAmount] = useState('');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(() => getDefaultDateForYearMonth(currentYearMonth));
   const [categoryName, setCategoryName] = useState('');
   const [customCategory, setCustomCategory] = useState('');
   const [eventName, setEventName] = useState('');
   const [customEvent, setCustomEvent] = useState('');
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
-  // Load initialData when provided
+  // Reset or populate state cleanly whenever the modal opens
   useEffect(() => {
-    if (isOpen && initialData) {
-      if (initialData.description) setDescription(initialData.description);
-      if (initialData.amount) setAmount(String(initialData.amount));
-      if (initialData.date) setDate(initialData.date);
-      if (initialData.categoryName) setCategoryName(initialData.categoryName);
-      if (initialData.eventName) setEventName(initialData.eventName);
+    if (!isOpen) return;
+    setErrorMsg('');
+    setAiInput('');
+    setCustomCategory('');
+    setCustomEvent('');
+
+    if (initialData) {
+      setDescription(initialData.description || '');
+      setAmount(initialData.amount ? String(initialData.amount) : '');
+      setDate(initialData.date || getDefaultDateForYearMonth(currentYearMonth));
+      setCategoryName(initialData.categoryName || defaultCategory || '');
+      setEventName(initialData.eventName || defaultEvent || '');
+    } else {
+      setDescription('');
+      setAmount('');
+      setDate(getDefaultDateForYearMonth(currentYearMonth));
+      setCategoryName(defaultCategory || '');
+      setEventName(defaultEvent || '');
     }
-  }, [isOpen, initialData]);
+  }, [isOpen, initialData, defaultCategory, defaultEvent, currentYearMonth]);
 
   const targetYearMonth = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(0, 7) : currentYearMonth;
 
@@ -83,12 +99,13 @@ export const AddExpenseModal = ({
     if (!aiInput.trim() || parsingAi) return;
 
     try {
+      setErrorMsg('');
       setParsingAi(true);
       const res = await parseExpenseTextApi({
         userId: userDetails?.userId,
         text: aiInput.trim(),
         defaultDate: date,
-        yearMonth: currentYearMonth,
+        yearMonth: targetYearMonth,
       });
 
       if (res.data) {
@@ -101,7 +118,7 @@ export const AddExpenseModal = ({
       }
     } catch (err) {
       console.error('Failed to parse text with AI:', err);
-      alert('Could not parse text with AI. Please fill in details manually.');
+      setErrorMsg(getApiErrorMessage(err, 'Could not parse text with AI. Please fill in details manually.'));
     } finally {
       setParsingAi(false);
     }
@@ -112,6 +129,7 @@ export const AddExpenseModal = ({
     if (!description.trim() || !amount) return;
 
     try {
+      setErrorMsg('');
       setLoading(true);
       const chosenCategory = categoryName === '__NEW__' ? customCategory.trim() : categoryName;
       const chosenEvent = eventName === '__NEW__' ? customEvent.trim() : eventName;
@@ -126,26 +144,14 @@ export const AddExpenseModal = ({
         yearMonth: targetYearMonth,
       });
 
-      // Invalidate queries so dashboard, expenses feed, categories, and events update immediately
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
-      queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['months'] });
-      queryClient.invalidateQueries({ queryKey: ['aiMonthlyInsight'] });
+      // Invalidate queries so dashboard, expenses feed, categories, events, months, and AI insights update immediately
+      invalidateFinancialQueries(queryClient);
       await fetchMonths(userDetails.userId);
 
-      // Reset form
-      setDescription('');
-      setAmount('');
-      setCustomCategory('');
-      setEventName('');
-      setCustomEvent('');
-      setAiInput('');
       onClose();
     } catch (err) {
       console.error('Failed to create expense:', err);
-      alert('Failed to save expense. Please try again.');
+      setErrorMsg(getApiErrorMessage(err, 'Failed to save expense. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -154,6 +160,7 @@ export const AddExpenseModal = ({
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Record New Expense" maxWidth="max-w-lg">
       <div className="space-y-4">
+        <InlineErrorBanner message={errorMsg} onDismiss={() => setErrorMsg('')} />
         {/* AI Quick Auto-Fill Bar */}
         <div className="p-2.5 rounded-xl bg-slate-900/90 border border-indigo-500/30 flex items-center gap-2">
           <div className="text-indigo-400 pl-1">

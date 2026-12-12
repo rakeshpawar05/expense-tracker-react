@@ -43,10 +43,11 @@ export const AuthProvider = ({ children }) => {
         setLoadingMonths(true);
         const res = await getMonthNamesApi(userId);
         if (Array.isArray(res.data)) {
-          setAvailableMonths(res.data);
-          if (res.data.length > 0 && !res.data.includes(currentYearMonth)) {
+          const sortedMonths = [...res.data].sort((a, b) => a.localeCompare(b));
+          setAvailableMonths(sortedMonths);
+          if (sortedMonths.length > 0 && !sortedMonths.includes(currentYearMonth)) {
             // If current month is not in list but list has items, default to the latest available month
-            setCurrentYearMonth(res.data[res.data.length - 1]);
+            setCurrentYearMonth(sortedMonths[sortedMonths.length - 1]);
           }
         }
       } catch (err) {

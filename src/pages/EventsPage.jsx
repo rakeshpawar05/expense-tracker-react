@@ -7,9 +7,11 @@ import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
+import { QueryErrorCard, InlineErrorBanner } from '../components/common/QueryErrorCard';
 import { ExpenseListModal } from '../components/common/ExpenseListModal';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { EditExpenseModal } from '../components/expenses/EditExpenseModal';
+import { invalidateFinancialQueries, getApiErrorMessage } from '../utils/queryInvalidation';
 import { PartyPopper, Plus, Trash2, ArrowUpRight, ChevronRight, Sparkles } from 'lucide-react';
 
 export const EventsPage = () => {
@@ -22,8 +24,9 @@ export const EventsPage = () => {
   const [addExpenseEvent, setAddExpenseEvent] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [formError, setFormError] = useState('');
 
-  const { data: events = [], isLoading } = useQuery({
+  const { data: events = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['events', userDetails?.userId],
     queryFn: async () => {
       const res = await getEventsApi(userDetails.userId);
@@ -39,16 +42,20 @@ export const EventsPage = () => {
         userId: userDetails.userId,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['events'] });
+      setFormError('');
+      invalidateFinancialQueries(queryClient);
       setIsAddOpen(false);
       setEventName('');
+    },
+    onError: (err) => {
+      setFormError(getApiErrorMessage(err, 'Failed to create event tag. Please try again.'));
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => deleteEventApi(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['events'] });
+      invalidateFinancialQueries(queryClient);
       if (selectedEvent?.id) {
         setSelectedEvent(null);
       }
@@ -58,9 +65,7 @@ export const EventsPage = () => {
   const deleteExpenseMutation = useMutation({
     mutationFn: (id) => deleteExpense(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      invalidateFinancialQueries(queryClient);
     },
   });
 
@@ -84,7 +89,12 @@ export const EventsPage = () => {
           </p>
         </div>
 
-        <Button onClick={() => setIsAddOpen(true)}>
+        <Button
+          onClick={() => {
+            setFormError('');
+            setIsAddOpen(true);
+          }}
+        >
           <Plus size={16} />
           <span>New Event</span>
         </Button>
@@ -93,6 +103,14 @@ export const EventsPage = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {isLoading ? (
           <p className="text-xs text-slate-400 col-span-3 text-center py-8">Loading events...</p>
+        ) : isError ? (
+          <div className="col-span-3">
+            <QueryErrorCard
+              title="Could not load event tags"
+              message="There was an error fetching your events."
+              onRetry={refetch}
+            />
+          </div>
         ) : events.length === 0 ? (
           <GlassCard className="col-span-3 text-center py-12">
             <p className="text-xs text-slate-400 mb-3">No event tags created yet.</p>
@@ -176,6 +194,7 @@ export const EventsPage = () => {
       {/* Add New Event Modal */}
       <Modal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} title="Create Event Tag">
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <InlineErrorBanner message={formError} onDismiss={() => setFormError('')} />
           <div>
             <label className="block text-slate-400 font-medium mb-1.5">Event Name *</label>
             <input

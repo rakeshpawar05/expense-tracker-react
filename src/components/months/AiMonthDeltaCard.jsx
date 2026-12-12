@@ -28,10 +28,11 @@ export const AiMonthDeltaCard = ({
   currentYearMonth,
   availableMonths = [],
   initialCompareMonth = null,
+  storageKey = 'expenseflow_mom_ai_collapsed',
 }) => {
   const [isCollapsed, setIsCollapsed] = useState(() => {
     try {
-      return localStorage.getItem('expenseflow_mom_ai_collapsed') === 'true';
+      return localStorage.getItem(storageKey) === 'true';
     } catch {
       return false;
     }
@@ -41,15 +42,21 @@ export const AiMonthDeltaCard = ({
     setIsCollapsed((prev) => {
       const next = !prev;
       try {
-        localStorage.setItem('expenseflow_mom_ai_collapsed', String(next));
+        localStorage.setItem(storageKey, String(next));
       } catch {}
       return next;
     });
   };
 
-  // Compute previous month as default comparison
+  // Compute closest earlier available month, or previous calendar month as fallback
   const getDefaultCompareMonth = (ym) => {
     if (!ym) return '';
+    const earlier = [...availableMonths]
+      .filter((m) => m < ym)
+      .sort((a, b) => b.localeCompare(a));
+    if (earlier.length > 0) {
+      return earlier[0];
+    }
     try {
       const [yearStr, monthStr] = ym.split('-');
       const y = parseInt(yearStr, 10);
@@ -68,13 +75,13 @@ export const AiMonthDeltaCard = ({
     initialCompareMonth || getDefaultCompareMonth(currentYearMonth)
   );
 
-  // Sync if currentYearMonth changes and user hasn't modified
+  // Keep target month synced whenever active cycle or modal month changes
   React.useEffect(() => {
-    if (currentYearMonth && !targetYm) {
+    if (currentYearMonth) {
       setTargetYm(currentYearMonth);
-      setCompareYm(getDefaultCompareMonth(currentYearMonth));
+      setCompareYm(initialCompareMonth || getDefaultCompareMonth(currentYearMonth));
     }
-  }, [currentYearMonth]);
+  }, [currentYearMonth, initialCompareMonth, availableMonths]);
 
   const {
     data: delta,

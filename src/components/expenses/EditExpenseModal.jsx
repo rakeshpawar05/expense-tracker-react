@@ -6,6 +6,8 @@ import { getCategoriesApi } from '../../api/categoryApi';
 import { getEventsApi } from '../../api/eventApi';
 import { useAuth } from '../../context/AuthContext';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { InlineErrorBanner } from '../common/QueryErrorCard';
+import { invalidateFinancialQueries, getApiErrorMessage } from '../../utils/queryInvalidation';
 
 export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
   const { userDetails, currentYearMonth, fetchMonths } = useAuth();
@@ -19,10 +21,12 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
   const [eventName, setEventName] = useState('');
   const [customEvent, setCustomEvent] = useState('');
   const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
 
   // Populate state when modal opens or expense changes
   useEffect(() => {
     if (isOpen && expense) {
+      setErrorMsg('');
       setDescription(expense.description || '');
       setAmount(expense.amount ? String(expense.amount) : '');
       setDate(expense.date || new Date().toISOString().split('T')[0]);
@@ -60,6 +64,7 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
     if (!description.trim() || !amount || !expense?.id) return;
 
     try {
+      setErrorMsg('');
       setLoading(true);
       const chosenCategory = categoryName === '__NEW__' ? customCategory.trim() : categoryName;
       const chosenEvent = eventName === '__NEW__' ? customEvent.trim() : eventName;
@@ -71,21 +76,16 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
         categoryName: chosenCategory || null,
         eventName: chosenEvent ? chosenEvent : '',
         userId: userDetails.userId,
-        yearMonth: currentYearMonth,
+        yearMonth: targetYearMonth,
       });
 
-      // Invalidate queries so dashboard, expenses feed, categories, and events update immediately
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      queryClient.invalidateQueries({ queryKey: ['categories'] });
-      queryClient.invalidateQueries({ queryKey: ['events'] });
-      queryClient.invalidateQueries({ queryKey: ['months'] });
+      invalidateFinancialQueries(queryClient);
       await fetchMonths(userDetails.userId);
 
       onClose();
     } catch (err) {
       console.error('Failed to update expense:', err);
-      alert('Failed to update expense. Please check your network and try again.');
+      setErrorMsg(getApiErrorMessage(err, 'Failed to update expense. Please check your network and try again.'));
     } finally {
       setLoading(false);
     }
@@ -94,6 +94,7 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title="Edit Expense" maxWidth="max-w-lg">
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <InlineErrorBanner message={errorMsg} onDismiss={() => setErrorMsg('')} />
         <div>
           <label className="block text-slate-400 font-medium mb-1.5">Description *</label>
           <input

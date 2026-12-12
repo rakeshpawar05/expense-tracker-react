@@ -4,6 +4,7 @@ import { sendAiChat } from '../api/aiApi';
 import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { FormattedMessage } from '../components/chatbot/FormattedMessage';
+import { formatYearMonthDisplay } from '../utils/dateFormat';
 import {
   Sparkles,
   Send,
@@ -18,15 +19,19 @@ import {
   Zap,
 } from 'lucide-react';
 
-const SUGGESTIONS = [
-  { label: 'Total spend this month', icon: Calendar, query: 'How much did I spend this month?' },
-  { label: 'Category breakdown', icon: PieChart, query: 'Give me a summary of my category spending for this month' },
-  { label: 'Top 5 expenses', icon: TrendingDown, query: 'What are my top expenses this month?' },
-  { label: 'March 2026 summary', icon: Zap, query: 'Give me a summary of my category spending for March 2026' },
-];
+const getSuggestions = (yearMonth) => {
+  const monthLabel = formatYearMonthDisplay(yearMonth, 'long') || 'this month';
+  return [
+    { label: 'Total spend this month', icon: Calendar, query: 'How much did I spend this month?' },
+    { label: 'Category breakdown', icon: PieChart, query: 'Give me a summary of my category spending for this month' },
+    { label: 'Top 5 expenses', icon: TrendingDown, query: 'What are my top expenses this month?' },
+    { label: `${monthLabel} summary`, icon: Zap, query: `Give me a summary of my category spending for ${monthLabel}` },
+  ];
+};
 
 export const ChatbotPage = () => {
   const { userDetails, currentYearMonth } = useAuth();
+  const suggestions = getSuggestions(currentYearMonth);
 
   const [messages, setMessages] = useState([
     {
@@ -247,7 +252,7 @@ export const ChatbotPage = () => {
           <span className="text-[10px] text-slate-500 uppercase tracking-wider font-bold flex items-center gap-1 flex-shrink-0">
             <Sparkles size={11} className="text-indigo-400" /> Prompts:
           </span>
-          {SUGGESTIONS.map((item, idx) => {
+          {suggestions.map((item, idx) => {
             const Icon = item.icon;
             return (
               <button

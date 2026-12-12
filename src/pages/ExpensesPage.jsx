@@ -1,25 +1,33 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getExpenseFeedPaginated, deleteExpense } from '../../src/api/expenseApi';
+import { getExpenseFeedPaginated, searchExpenses, deleteExpense } from '../../src/api/expenseApi';
 import { ExpenseCard } from '../components/expenses/ExpenseCard';
 import { Button } from '../components/common/Button';
 import { GlassCard } from '../components/common/GlassCard';
-import { Search, Filter, Loader2, Plus, Sparkles, Inbox } from 'lucide-react';
+import { QueryErrorCard } from '../components/common/QueryErrorCard';
+import { Search, Loader2, Plus, Inbox, X } from 'lucide-react';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { EditExpenseModal } from '../components/expenses/EditExpenseModal';
 import { AiSmartExpenseBar } from '../components/expenses/AiSmartExpenseBar';
 import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
+import { invalidateFinancialQueries } from '../utils/queryInvalidation';
 
 export const ExpensesPage = () => {
   const { userDetails, currentYearMonth } = useAuth();
   const queryClient = useQueryClient();
 
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [modalInitialData, setModalInitialData] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
   const [deletingExpense, setDeletingExpense] = useState(null);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 350);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const handleOpenModalWithData = (data) => {
     setModalInitialData(data);
@@ -33,15 +41,25 @@ export const ExpensesPage = () => {
     isFetchingNextPage,
     isLoading,
     isError,
+    refetch,
   } = useInfiniteQuery({
-    queryKey: ['expenses', userDetails?.userId, currentYearMonth, searchTerm],
+    queryKey: ['expenses', userDetails?.userId, currentYearMonth, debouncedSearch],
     queryFn: async ({ pageParam = null }) => {
+      if (debouncedSearch) {
+        const res = await searchExpenses({
+          userId: userDetails.userId,
+          yearMonth: currentYearMonth,
+          limit: 20,
+          cursor: pageParam,
+          expenseName: debouncedSearch,
+        });
+        return res.data;
+      }
       const res = await getExpenseFeedPaginated({
         userId: userDetails.userId,
         yearMonth: currentYearMonth,
         limit: 20,
         cursor: pageParam,
-        expenseName: searchTerm || undefined,
       });
       return res.data;
     },
@@ -54,8 +72,7 @@ export const ExpensesPage = () => {
   const deleteMutation = useMutation({
     mutationFn: (id) => deleteExpense(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      invalidateFinancialQueries(queryClient);
     },
   });
 
@@ -72,7 +89,7 @@ export const ExpensesPage = () => {
     return groups;
   }, {});
 
-  const dates = Object.keys(groupedExpenses).sort((a, b) => new Date(b) - new Date(a));
+  const dates = Object.keys(groupedExpenses).sort((a, b) => b.localeCompare(a));
 
   const formatDateHeader = (dateStr) => {
     try {
@@ -125,8 +142,18 @@ export const ExpensesPage = () => {
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search transactions by description..."
-            className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-10 pr-9 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
           />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-2 text-slate-400 hover:text-white p-0.5 rounded"
+            >
+              <X size={14} />
+            </button>
+          )}
         </div>
 
         <div className="text-xs text-slate-400 font-mono">
@@ -140,6 +167,12 @@ export const ExpensesPage = () => {
           <Loader2 size={24} className="animate-spin text-indigo-400" />
           <p className="text-xs">Loading transactions...</p>
         </div>
+      ) : isError ? (
+        <QueryErrorCard
+          title="Could not load expenses"
+          message="There was an error fetching your transactions for this period."
+          onRetry={refetch}
+        />
       ) : allExpenses.length === 0 ? (
         <GlassCard className="flex flex-col items-center justify-center p-12 text-center">
           <div className="w-12 h-12 rounded-2xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-center text-slate-400 mb-3">

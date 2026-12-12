@@ -6,7 +6,9 @@ import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
+import { QueryErrorCard, InlineErrorBanner } from '../components/common/QueryErrorCard';
 import { Badge } from '../components/common/Badge';
+import { getApiErrorMessage } from '../utils/queryInvalidation';
 import { PiggyBank, Plus, Trash2, Calendar, Target } from 'lucide-react';
 
 export const SavingsPage = () => {
@@ -18,8 +20,9 @@ export const SavingsPage = () => {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [deletingSaving, setDeletingSaving] = useState(null);
+  const [formError, setFormError] = useState('');
 
-  const { data: savings = [], isLoading } = useQuery({
+  const { data: savings = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['savings', userDetails?.userId, currentYearMonth],
     queryFn: async () => {
       const res = await getSavingsApi(userDetails.userId, currentYearMonth);
@@ -31,10 +34,15 @@ export const SavingsPage = () => {
   const createMutation = useMutation({
     mutationFn: (newSaving) => createSavingApi(newSaving),
     onSuccess: () => {
+      setFormError('');
       queryClient.invalidateQueries({ queryKey: ['savings'] });
+      queryClient.invalidateQueries({ queryKey: ['months'] });
       setIsAddOpen(false);
       setDescription('');
       setAmount('');
+    },
+    onError: (err) => {
+      setFormError(getApiErrorMessage(err, 'Failed to log saving deposit. Please try again.'));
     },
   });
 
@@ -69,7 +77,12 @@ export const SavingsPage = () => {
           <p className="text-xs text-slate-400">Track allocations toward your savings goals</p>
         </div>
 
-        <Button onClick={() => setIsAddOpen(true)}>
+        <Button
+          onClick={() => {
+            setFormError('');
+            setIsAddOpen(true);
+          }}
+        >
           <Plus size={16} />
           <span>Add Saving</span>
         </Button>
@@ -102,6 +115,12 @@ export const SavingsPage = () => {
       <div className="space-y-3">
         {isLoading ? (
           <p className="text-xs text-slate-400 text-center py-8">Loading savings records...</p>
+        ) : isError ? (
+          <QueryErrorCard
+            title="Could not load savings"
+            message="There was an error fetching your savings records for this month."
+            onRetry={refetch}
+          />
         ) : savings.length === 0 ? (
           <GlassCard className="text-center py-12">
             <p className="text-xs text-slate-400 mb-3">No savings entries logged for this month.</p>
@@ -148,6 +167,7 @@ export const SavingsPage = () => {
       {/* Add Modal */}
       <Modal isOpen={isAddOpen} onClose={() => setIsAddOpen(false)} title="Log Savings Deposit">
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <InlineErrorBanner message={formError} onDismiss={() => setFormError('')} />
           <div>
             <label className="block text-slate-400 font-medium mb-1.5">Description *</label>
             <input

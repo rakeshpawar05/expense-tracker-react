@@ -8,10 +8,13 @@ import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
 import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
+import { QueryErrorCard, InlineErrorBanner } from '../components/common/QueryErrorCard';
 import { ExpenseListModal } from '../components/common/ExpenseListModal';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { EditExpenseModal } from '../components/expenses/EditExpenseModal';
 import { AiMonthDeltaCard } from '../components/months/AiMonthDeltaCard';
+import { formatMonthCommaLabel } from '../utils/dateFormat';
+import { invalidateFinancialQueries, getApiErrorMessage } from '../utils/queryInvalidation';
 import { Calendar, Plus, Trash2, Edit3, ArrowRight, ExternalLink, ChevronRight, Check, Sparkles } from 'lucide-react';
 
 export const MonthsPage = () => {
@@ -27,8 +30,9 @@ export const MonthsPage = () => {
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [formError, setFormError] = useState('');
 
-  const { data: months = [], isLoading } = useQuery({
+  const { data: rawMonths = [], isLoading, isError, refetch } = useQuery({
     queryKey: ['months', userDetails?.userId],
     queryFn: async () => {
       const res = await getMonthsApi(userDetails.userId);
@@ -37,14 +41,12 @@ export const MonthsPage = () => {
     enabled: Boolean(userDetails?.userId),
   });
 
-  const formatMonthLabel = (yearMonthStr, fallbackName) => {
-    if (yearMonthStr && /^\d{4}-\d{2}$/.test(yearMonthStr)) {
-      const [year, month] = yearMonthStr.split('-');
-      const d = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
-      return `${d.toLocaleDateString('en-US', { month: 'long' })},${year}`;
-    }
-    return fallbackName || yearMonthStr;
-  };
+  const months = [...rawMonths].sort((a, b) =>
+    (b.yearMonth || '').localeCompare(a.yearMonth || '')
+  );
+
+  const formatMonthLabel = (yearMonthStr, fallbackName) =>
+    formatMonthCommaLabel(yearMonthStr, fallbackName);
 
   const saveMutation = useMutation({
     mutationFn: async ({ id, yearMonth, earning }) => {
@@ -66,18 +68,21 @@ export const MonthsPage = () => {
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['months'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      setFormError('');
+      invalidateFinancialQueries(queryClient);
       fetchMonths(userDetails.userId);
       setIsModalOpen(false);
       setEditingMonth(null);
+    },
+    onError: (err) => {
+      setFormError(getApiErrorMessage(err, 'Failed to save month cycle. Please try again.'));
     },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => deleteMonthApi(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['months'] });
+      invalidateFinancialQueries(queryClient);
       fetchMonths(userDetails.userId);
       if (selectedMonth?.id) {
         setSelectedMonth(null);
@@ -88,13 +93,12 @@ export const MonthsPage = () => {
   const deleteExpenseMutation = useMutation({
     mutationFn: (id) => deleteExpense(id),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['months'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['expenses'] });
+      invalidateFinancialQueries(queryClient);
     },
   });
 
   const handleOpenCreate = () => {
+    setFormError('');
     setEditingMonth(null);
     setYearMonthInput(currentYearMonth);
     setEarningInput('');
@@ -102,6 +106,7 @@ export const MonthsPage = () => {
   };
 
   const handleOpenEdit = (month) => {
+    setFormError('');
     setEditingMonth(month);
     setYearMonthInput(month.yearMonth || currentYearMonth);
     setEarningInput(month.earning ? String(month.earning) : '');
@@ -155,6 +160,14 @@ export const MonthsPage = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
         {isLoading ? (
           <p className="text-xs text-slate-400 col-span-3 text-center py-8">Loading billing cycles...</p>
+        ) : isError ? (
+          <div className="col-span-3">
+            <QueryErrorCard
+              title="Could not load months"
+              message="There was an error fetching your billing cycles."
+              onRetry={refetch}
+            />
+          </div>
         ) : months.length === 0 ? (
           <GlassCard className="col-span-3 text-center py-12">
             <p className="text-xs text-slate-400 mb-3">No billing cycles created yet.</p>
@@ -299,6 +312,7 @@ export const MonthsPage = () => {
         title={editingMonth ? 'Edit Month & Income' : 'Create Month Cycle'}
       >
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <InlineErrorBanner message={formError} onDismiss={() => setFormError('')} />
           <div>
             <label className="block text-slate-400 font-medium mb-1.5">Year-Month (YYYY-MM) *</label>
             <input

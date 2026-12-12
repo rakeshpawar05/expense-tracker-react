@@ -2,20 +2,12 @@ import React from 'react';
 import { Menu, Plus, Calendar as CalendarIcon, ChevronDown } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { Button } from '../common/Button';
+import { formatYearMonthDisplay } from '../../utils/dateFormat';
 
 export const Header = ({ onOpenMobile, onOpenAddModal }) => {
   const { currentYearMonth, setCurrentYearMonth, availableMonths } = useAuth();
 
-  const formatMonthDisplay = (ymStr) => {
-    if (!ymStr) return '';
-    try {
-      const [year, month] = ymStr.split('-');
-      const date = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
-      return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    } catch {
-      return ymStr;
-    }
-  };
+  const formatMonthDisplay = (ymStr) => formatYearMonthDisplay(ymStr, 'long');
 
   return (
     <header className="sticky top-0 z-30 w-full glass-panel border-b border-slate-800/80 px-4 md:px-8 py-3.5 flex items-center justify-between gap-4">
