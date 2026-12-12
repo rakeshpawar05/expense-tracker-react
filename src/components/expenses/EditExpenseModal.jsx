@@ -141,7 +141,8 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
             onChange={(e) => setCategoryName(e.target.value)}
             className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
           >
-            {categoryName && !categories.some((c) => c.name.toLowerCase() === categoryName.toLowerCase()) && (
+            <option value="">-- Select Category --</option>
+            {categoryName && categoryName !== '__NEW__' && !categories.some((c) => c.name.toLowerCase() === categoryName.toLowerCase()) && (
               <option value={categoryName}>{categoryName}</option>
             )}
             {categories.map((cat) => (
@@ -176,7 +177,7 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
             className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
           >
             <option value="">-- No Event Tag --</option>
-            {eventName && !events.some((ev) => ev.name.toLowerCase() === eventName.toLowerCase()) && (
+            {eventName && eventName !== '__NEW__' && !events.some((ev) => ev.name.toLowerCase() === eventName.toLowerCase()) && (
               <option value={eventName}>{eventName}</option>
             )}
             {events.map((ev) => (
