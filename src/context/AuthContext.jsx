@@ -99,6 +99,21 @@ export const AuthProvider = ({ children }) => {
     });
   };
 
+  const updateAuthSession = ({ email, token }) => {
+    if (token) {
+      localStorage.setItem('jwtToken', token);
+    }
+    setUserDetails((prev) => {
+      const updated = {
+        ...prev,
+        ...(email ? { email } : {}),
+        ...(token ? { token } : {}),
+      };
+      localStorage.setItem('userDetails', JSON.stringify(updated));
+      return updated;
+    });
+  };
+
   const logout = () => {
     setUserDetails({ userId: null, name: '', token: '' });
     localStorage.removeItem('jwtToken');
@@ -116,6 +131,7 @@ export const AuthProvider = ({ children }) => {
         availableMonths,
         fetchMonths,
         updateUserName,
+        updateAuthSession,
         login,
         logout,
         loadingMonths,

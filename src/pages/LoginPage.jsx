@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/common/Button';
 import { GlassCard } from '../components/common/GlassCard';
-import { Lock, User, AlertCircle, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Lock, User, AlertCircle, ArrowRight, Eye, EyeOff, MailCheck } from 'lucide-react';
+import { resendVerificationApi } from '../api/authApi';
 
 export const LoginPage = () => {
   const navigate = useNavigate();
@@ -14,12 +15,15 @@ export const LoginPage = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [unverifiedEmail, setUnverifiedEmail] = useState('');
+  const [resendingOtp, setResendingOtp] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!userName.trim() || !password) return;
 
     setError('');
+    setUnverifiedEmail('');
     setLoading(true);
 
     try {
@@ -27,12 +31,28 @@ export const LoginPage = () => {
       navigate('/dashboard');
     } catch (err) {
       console.error('Login error:', err);
+      if (err.response?.status === 403) {
+        setUnverifiedEmail(userName.trim().toLowerCase());
+      }
       setError(
         err.response?.data?.message ||
           'Invalid credentials. Please verify your username and password.'
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleVerifyNow = async () => {
+    if (!unverifiedEmail) return;
+    setResendingOtp(true);
+    try {
+      await resendVerificationApi({ email: unverifiedEmail });
+    } catch {
+      // Even if cooldown applies, direct the user to the OTP verification screen
+    } finally {
+      setResendingOtp(false);
+      navigate(`/register?verifyEmail=${encodeURIComponent(unverifiedEmail)}`);
     }
   };
 
@@ -53,9 +73,23 @@ export const LoginPage = () => {
 
         <GlassCard className="p-8 border-slate-700/80 shadow-2xl">
           {error && (
-            <div className="mb-5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 flex items-center gap-2.5 text-xs text-rose-300">
-              <AlertCircle size={16} className="text-rose-400 flex-shrink-0" />
-              <span>{error}</span>
+            <div className="mb-5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <AlertCircle size={16} className="text-rose-400 flex-shrink-0" />
+                <span>{error}</span>
+              </div>
+              {unverifiedEmail && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  loading={resendingOtp}
+                  onClick={handleVerifyNow}
+                  className="w-full py-1.5 text-xs bg-indigo-500/15 border-indigo-500/30 text-indigo-300 hover:bg-indigo-500/25"
+                >
+                  <MailCheck size={14} />
+                  <span>Verify Email Now</span>
+                </Button>
+              )}
             </div>
           )}
 
@@ -76,7 +110,15 @@ export const LoginPage = () => {
             </div>
 
             <div>
-              <label className="block text-slate-400 font-semibold mb-1.5">Password</label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-slate-400 font-semibold">Password</label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs text-indigo-400 hover:text-indigo-300 font-medium"
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <div className="relative">
                 <Lock size={16} className="text-slate-500 absolute left-3.5 top-3" />
                 <input

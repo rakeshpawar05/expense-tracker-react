@@ -1,7 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { getUserProfileApi, updateUserProfileApi, updatePasswordApi } from '../api/authApi';
+import {
+  getUserProfileApi,
+  updateUserProfileApi,
+  updatePasswordApi,
+  sendProfileEmailVerificationApi,
+  requestEmailChangeApi,
+  verifyProfileEmailApi,
+} from '../api/authApi';
 import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { QueryErrorCard, InlineErrorBanner } from '../components/common/QueryErrorCard';
@@ -17,10 +24,14 @@ import {
   CalendarSync,
   Eye,
   EyeOff,
+  AlertTriangle,
+  MailCheck,
+  KeyRound,
+  RefreshCw,
 } from 'lucide-react';
 
 export const ProfilePage = () => {
-  const { userDetails, updateUserName } = useAuth();
+  const { userDetails, updateUserName, updateAuthSession } = useAuth();
   const queryClient = useQueryClient();
 
   const [nameInput, setNameInput] = useState(userDetails?.name || '');
@@ -35,6 +46,24 @@ export const ProfilePage = () => {
   const [showConfirm, setShowConfirm] = useState(false);
   const [passwordError, setPasswordError] = useState('');
   const [passwordSuccess, setPasswordSuccess] = useState('');
+
+  const [emailStep, setEmailStep] = useState('idle'); // 'idle' | 'verify_otp' | 'change_form' | 'change_otp'
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [newEmailInput, setNewEmailInput] = useState('');
+  const [emailChangePassword, setEmailChangePassword] = useState('');
+  const [showEmailChangePassword, setShowEmailChangePassword] = useState(false);
+  const [emailOtp, setEmailOtp] = useState('');
+  const [emailCooldown, setEmailCooldown] = useState(0);
+  const [emailError, setEmailError] = useState('');
+  const [emailSuccess, setEmailSuccess] = useState('');
+
+  useEffect(() => {
+    if (emailCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setEmailCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [emailCooldown]);
 
   const {
     data: profile,
@@ -87,6 +116,89 @@ export const ProfilePage = () => {
       setPasswordError(getApiErrorMessage(err, 'Failed to update password. Please try again.'));
     },
   });
+
+  const sendVerifyEmailMutation = useMutation({
+    mutationFn: () => sendProfileEmailVerificationApi(userDetails.userId),
+    onSuccess: () => {
+      setEmailError('');
+      setEmailSuccess('');
+      setPendingEmail(displayEmail);
+      setEmailOtp('');
+      setEmailStep('verify_otp');
+      setEmailCooldown(30);
+    },
+    onError: (err) => {
+      setEmailError(getApiErrorMessage(err, 'Failed to send verification OTP.'));
+    },
+  });
+
+  const requestEmailChangeMutation = useMutation({
+    mutationFn: (payload) => requestEmailChangeApi(userDetails.userId, payload),
+    onSuccess: (_, variables) => {
+      setEmailError('');
+      setEmailSuccess('');
+      setPendingEmail(variables.newEmail.trim().toLowerCase());
+      setEmailOtp('');
+      setEmailStep('change_otp');
+      setEmailCooldown(30);
+    },
+    onError: (err) => {
+      setEmailError(getApiErrorMessage(err, 'Failed to initiate email change.'));
+    },
+  });
+
+  const verifyEmailOtpMutation = useMutation({
+    mutationFn: (payload) => verifyProfileEmailApi(userDetails.userId, payload),
+    onSuccess: (res) => {
+      setEmailError('');
+      const { profile: updatedProfile, token, message } = res.data || {};
+      if (updatedProfile) {
+        updateAuthSession({
+          email: updatedProfile.email,
+          token,
+        });
+        queryClient.setQueryData(['userProfile', userDetails?.userId], updatedProfile);
+      }
+      setEmailStep('idle');
+      setPendingEmail('');
+      setNewEmailInput('');
+      setEmailChangePassword('');
+      setEmailOtp('');
+      setEmailSuccess(message || 'Email verified successfully.');
+      setTimeout(() => setEmailSuccess(''), 5000);
+    },
+    onError: (err) => {
+      setEmailError(getApiErrorMessage(err, 'Invalid or expired OTP code.'));
+    },
+  });
+
+  const handleRequestEmailChangeSubmit = (e) => {
+    e.preventDefault();
+    setEmailError('');
+    setEmailSuccess('');
+    if (!newEmailInput.trim() || !emailChangePassword) {
+      setEmailError('New email and current password are required.');
+      return;
+    }
+    requestEmailChangeMutation.mutate({
+      newEmail: newEmailInput.trim(),
+      currentPassword: emailChangePassword,
+    });
+  };
+
+  const handleVerifyEmailOtpSubmit = (e) => {
+    e.preventDefault();
+    setEmailError('');
+    const cleanedOtp = emailOtp.trim();
+    if (!/^\d{6}$/.test(cleanedOtp)) {
+      setEmailError('Please enter the 6-digit numeric OTP.');
+      return;
+    }
+    verifyEmailOtpMutation.mutate({
+      email: pendingEmail,
+      otp: cleanedOtp,
+    });
+  };
 
   const handleProfileSubmit = (e) => {
     e.preventDefault();
@@ -164,10 +276,23 @@ export const ProfilePage = () => {
               <div className="min-w-0">
                 <h2 className="text-base font-bold text-white truncate">{displayName}</h2>
                 {displayEmail && (
-                  <p className="text-xs text-slate-400 flex items-center gap-1.5 mt-0.5 truncate">
-                    <Mail size={13} className="text-indigo-400 flex-shrink-0" />
-                    <span className="truncate">{displayEmail}</span>
-                  </p>
+                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                    <p className="text-xs text-slate-400 flex items-center gap-1.5 truncate">
+                      <Mail size={13} className="text-indigo-400 flex-shrink-0" />
+                      <span className="truncate">{displayEmail}</span>
+                    </p>
+                    {profile?.emailVerified ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+                        <CheckCircle2 size={11} />
+                        Verified
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 border border-amber-500/30 text-amber-300">
+                        <AlertTriangle size={11} />
+                        Not Verified
+                      </span>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -375,6 +500,203 @@ export const ProfilePage = () => {
               </div>
             </GlassCard>
           </div>
+
+          {/* Email Verification & Update Card */}
+          <GlassCard className="p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-800/80">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 flex items-center justify-center">
+                  <MailCheck size={17} />
+                </div>
+                <div>
+                  <h3 className="text-sm font-bold text-white">Email Verification &amp; Recovery Address</h3>
+                  <p className="text-[11px] text-slate-400">
+                    Keep a verified email so OTP password recovery always reaches your inbox
+                  </p>
+                </div>
+              </div>
+
+              {emailStep === 'idle' && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {!profile?.emailVerified && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      loading={sendVerifyEmailMutation.isPending}
+                      onClick={() => sendVerifyEmailMutation.mutate()}
+                    >
+                      <MailCheck size={14} />
+                      <span>Verify Email</span>
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setEmailError('');
+                      setEmailSuccess('');
+                      setEmailStep('change_form');
+                    }}
+                  >
+                    Change Email
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <InlineErrorBanner message={emailError} onDismiss={() => setEmailError('')} />
+
+            {emailSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-xs text-emerald-300">
+                <CheckCircle2 size={15} className="text-emerald-400 flex-shrink-0" />
+                <span>{emailSuccess}</span>
+              </div>
+            )}
+
+            {emailStep === 'idle' && (
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
+                <span>
+                  Current sign-in email:{' '}
+                  <span className="text-slate-200 font-medium">{displayEmail}</span>
+                </span>
+                {!profile?.emailVerified && (
+                  <span className="text-amber-300 text-[11px]">
+                    Verify this email or switch to an active inbox before using Forgot Password.
+                  </span>
+                )}
+              </div>
+            )}
+
+            {emailStep === 'change_form' && (
+              <form onSubmit={handleRequestEmailChangeSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div>
+                  <label className="block text-slate-400 font-medium mb-1.5">New Email Address *</label>
+                  <div className="relative">
+                    <Mail size={15} className="text-slate-500 absolute left-3.5 top-3" />
+                    <input
+                      type="email"
+                      required
+                      value={newEmailInput}
+                      onChange={(e) => setNewEmailInput(e.target.value)}
+                      placeholder="newname@example.com"
+                      className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-400 font-medium mb-1.5">Current Password *</label>
+                  <div className="relative">
+                    <Lock size={15} className="text-slate-500 absolute left-3.5 top-3" />
+                    <input
+                      type={showEmailChangePassword ? 'text' : 'password'}
+                      required
+                      value={emailChangePassword}
+                      onChange={(e) => setEmailChangePassword(e.target.value)}
+                      placeholder="Confirm current password"
+                      className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-10 pr-10 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowEmailChangePassword((prev) => !prev)}
+                      aria-label={showEmailChangePassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-3 top-2.5 text-slate-500 hover:text-slate-300 p-0.5"
+                    >
+                      {showEmailChangePassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="md:col-span-2 flex items-center justify-end gap-2.5">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => {
+                      setEmailStep('idle');
+                      setEmailError('');
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    loading={requestEmailChangeMutation.isPending}
+                    disabled={!newEmailInput.trim() || !emailChangePassword}
+                  >
+                    Send Verification OTP
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {(emailStep === 'verify_otp' || emailStep === 'change_otp') && (
+              <form onSubmit={handleVerifyEmailOtpSubmit} className="space-y-3.5 text-xs">
+                <p className="text-indigo-300 bg-indigo-500/10 border border-indigo-500/25 rounded-xl px-3.5 py-2.5">
+                  Enter the 6-digit OTP sent to <span className="font-semibold text-white">{pendingEmail}</span>.
+                </p>
+
+                <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+                  <div className="relative flex-1 max-w-xs">
+                    <KeyRound size={15} className="text-slate-500 absolute left-3.5 top-3" />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      value={emailOtp}
+                      onChange={(e) => setEmailOtp(e.target.value.replace(/\D/g, ''))}
+                      placeholder="000000"
+                      className="w-full bg-slate-900 border border-slate-700/80 rounded-xl pl-10 pr-4 py-2.5 text-white tracking-[0.35em] font-semibold placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <Button type="submit" loading={verifyEmailOtpMutation.isPending}>
+                      Confirm OTP
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => {
+                        setEmailStep('idle');
+                        setEmailOtp('');
+                        setEmailError('');
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="pt-1">
+                  <button
+                    type="button"
+                    disabled={
+                      emailCooldown > 0 ||
+                      sendVerifyEmailMutation.isPending ||
+                      requestEmailChangeMutation.isPending
+                    }
+                    onClick={() => {
+                      if (emailStep === 'verify_otp') {
+                        sendVerifyEmailMutation.mutate();
+                      } else {
+                        requestEmailChangeMutation.mutate({
+                          newEmail: pendingEmail,
+                          currentPassword: emailChangePassword,
+                        });
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 text-indigo-400 hover:text-indigo-300 disabled:text-slate-500 disabled:cursor-not-allowed font-medium"
+                  >
+                    <RefreshCw size={13} />
+                    <span>
+                      {emailCooldown > 0 ? `Resend OTP in ${emailCooldown}s` : 'Resend OTP'}
+                    </span>
+                  </button>
+                </div>
+              </form>
+            )}
+          </GlassCard>
         </>
       )}
     </div>

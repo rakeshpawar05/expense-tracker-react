@@ -43,7 +43,11 @@ apiClient.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       localStorage.removeItem('jwtToken');
-      if (window.location.pathname !== '/' && window.location.pathname !== '/register') {
+      if (
+        window.location.pathname !== '/' &&
+        window.location.pathname !== '/register' &&
+        window.location.pathname !== '/forgot-password'
+      ) {
         window.location.href = '/';
       }
     }
