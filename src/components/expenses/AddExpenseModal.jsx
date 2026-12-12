@@ -6,7 +6,7 @@ import { getCategoriesApi } from '../../api/categoryApi';
 import { getEventsApi } from '../../api/eventApi';
 import { parseExpenseTextApi } from '../../api/aiApi';
 import { useAuth } from '../../context/AuthContext';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Sparkles, Wand2, Loader2 } from 'lucide-react';
 
 export const AddExpenseModal = ({
@@ -30,8 +30,6 @@ export const AddExpenseModal = ({
   const [eventName, setEventName] = useState('');
   const [customEvent, setCustomEvent] = useState('');
   const [loading, setLoading] = useState(false);
-  const [categories, setCategories] = useState([]);
-  const [events, setEvents] = useState([]);
 
   // Load initialData when provided
   useEffect(() => {
@@ -46,34 +44,40 @@ export const AddExpenseModal = ({
 
   const targetYearMonth = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(0, 7) : currentYearMonth;
 
-  useEffect(() => {
-    if (isOpen && userDetails?.userId) {
-      // Fetch available categories and events
-      getCategoriesApi(userDetails.userId, targetYearMonth)
-        .then((res) => {
-          if (Array.isArray(res.data)) {
-            setCategories(res.data);
-            if (defaultCategory) {
-              setCategoryName(defaultCategory);
-            } else if (!initialData?.categoryName && res.data.length > 0 && !categoryName) {
-              setCategoryName(res.data[0].name);
-            }
-          }
-        })
-        .catch(console.error);
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories', userDetails?.userId, targetYearMonth],
+    queryFn: async () => {
+      const res = await getCategoriesApi(userDetails.userId, targetYearMonth);
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    enabled: Boolean(isOpen && userDetails?.userId && targetYearMonth),
+    staleTime: 1000 * 60,
+  });
 
-      getEventsApi(userDetails.userId)
-        .then((res) => {
-          if (Array.isArray(res.data)) {
-            setEvents(res.data);
-            if (defaultEvent) {
-              setEventName(defaultEvent);
-            }
-          }
-        })
-        .catch(console.error);
+  const { data: events = [] } = useQuery({
+    queryKey: ['events', userDetails?.userId],
+    queryFn: async () => {
+      const res = await getEventsApi(userDetails.userId);
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    enabled: Boolean(isOpen && userDetails?.userId),
+    staleTime: 1000 * 60,
+  });
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (defaultCategory) {
+      setCategoryName(defaultCategory);
+    } else if (!initialData?.categoryName && categories.length > 0 && !categoryName) {
+      setCategoryName(categories[0].name);
     }
-  }, [isOpen, userDetails?.userId, targetYearMonth, defaultCategory, defaultEvent, initialData]);
+  }, [isOpen, defaultCategory, initialData, categories]);
+
+  useEffect(() => {
+    if (isOpen && defaultEvent) {
+      setEventName(defaultEvent);
+    }
+  }, [isOpen, defaultEvent]);
 
   const handleAiAutoFill = async () => {
     if (!aiInput.trim() || parsingAi) return;

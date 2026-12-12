@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { loginApi } from '../api/authApi';
 import { getMonthNamesApi } from '../api/monthApi';
 
@@ -28,26 +28,37 @@ export const AuthProvider = ({ children }) => {
 
   const [availableMonths, setAvailableMonths] = useState([]);
   const [loadingMonths, setLoadingMonths] = useState(false);
+  const inFlightMonthsFetchRef = useRef(null);
 
   const isLogged = Boolean(userDetails?.token && userDetails?.userId);
 
-  const fetchMonths = async (userId) => {
-    if (!userId) return;
-    try {
-      setLoadingMonths(true);
-      const res = await getMonthNamesApi(userId);
-      if (Array.isArray(res.data)) {
-        setAvailableMonths(res.data);
-        if (res.data.length > 0 && !res.data.includes(currentYearMonth)) {
-          // If current month is not in list but list has items, default to the latest available month
-          setCurrentYearMonth(res.data[res.data.length - 1]);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to fetch available months:', err);
-    } finally {
-      setLoadingMonths(false);
+  const fetchMonths = (userId) => {
+    if (!userId) return Promise.resolve();
+    if (inFlightMonthsFetchRef.current?.userId === userId) {
+      return inFlightMonthsFetchRef.current.promise;
     }
+
+    const promise = (async () => {
+      try {
+        setLoadingMonths(true);
+        const res = await getMonthNamesApi(userId);
+        if (Array.isArray(res.data)) {
+          setAvailableMonths(res.data);
+          if (res.data.length > 0 && !res.data.includes(currentYearMonth)) {
+            // If current month is not in list but list has items, default to the latest available month
+            setCurrentYearMonth(res.data[res.data.length - 1]);
+          }
+        }
+      } catch (err) {
+        console.error('Failed to fetch available months:', err);
+      } finally {
+        setLoadingMonths(false);
+        inFlightMonthsFetchRef.current = null;
+      }
+    })();
+
+    inFlightMonthsFetchRef.current = { userId, promise };
+    return promise;
   };
 
   useEffect(() => {

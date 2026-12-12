@@ -5,7 +5,7 @@ import { updateExpense } from '../../api/expenseApi';
 import { getCategoriesApi } from '../../api/categoryApi';
 import { getEventsApi } from '../../api/eventApi';
 import { useAuth } from '../../context/AuthContext';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
   const { userDetails, currentYearMonth, fetchMonths } = useAuth();
@@ -19,8 +19,6 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
   const [eventName, setEventName] = useState('');
   const [customEvent, setCustomEvent] = useState('');
   const [loading, setLoading] = useState(false);
-  const [categories, setCategories] = useState([]);
-  const [events, setEvents] = useState([]);
 
   // Populate state when modal opens or expense changes
   useEffect(() => {
@@ -35,26 +33,27 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
     }
   }, [isOpen, expense]);
 
-  // Load existing categories and events for dropdowns
-  useEffect(() => {
-    if (isOpen && userDetails?.userId) {
-      getCategoriesApi(userDetails.userId, currentYearMonth)
-        .then((res) => {
-          if (Array.isArray(res.data)) {
-            setCategories(res.data);
-          }
-        })
-        .catch(console.error);
+  const targetYearMonth = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(0, 7) : currentYearMonth;
 
-      getEventsApi(userDetails.userId)
-        .then((res) => {
-          if (Array.isArray(res.data)) {
-            setEvents(res.data);
-          }
-        })
-        .catch(console.error);
-    }
-  }, [isOpen, userDetails?.userId, currentYearMonth]);
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories', userDetails?.userId, targetYearMonth],
+    queryFn: async () => {
+      const res = await getCategoriesApi(userDetails.userId, targetYearMonth);
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    enabled: Boolean(isOpen && userDetails?.userId && targetYearMonth),
+    staleTime: 1000 * 60,
+  });
+
+  const { data: events = [] } = useQuery({
+    queryKey: ['events', userDetails?.userId],
+    queryFn: async () => {
+      const res = await getEventsApi(userDetails.userId);
+      return Array.isArray(res.data) ? res.data : [];
+    },
+    enabled: Boolean(isOpen && userDetails?.userId),
+    staleTime: 1000 * 60,
+  });
 
   const handleSubmit = async (e) => {
     e.preventDefault();
