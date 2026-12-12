@@ -8,7 +8,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useQueryClient } from '@tanstack/react-query';
 
 export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
-  const { userDetails, currentYearMonth } = useAuth();
+  const { userDetails, currentYearMonth, fetchMonths } = useAuth();
   const queryClient = useQueryClient();
 
   const [description, setDescription] = useState('');
@@ -81,6 +81,7 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['months'] });
+      await fetchMonths(userDetails.userId);
 
       onClose();
     } catch (err) {

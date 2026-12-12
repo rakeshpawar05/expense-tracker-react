@@ -27,7 +27,7 @@ const EXAMPLE_PROMPTS = [
 ];
 
 export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
-  const { userDetails, currentYearMonth } = useAuth();
+  const { userDetails, currentYearMonth, fetchMonths } = useAuth();
   const queryClient = useQueryClient();
 
   const [input, setInput] = useState('');
@@ -70,6 +70,11 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
 
     try {
       setSaving(true);
+      const expenseYearMonth =
+        parsedResult.date && /^\d{4}-\d{2}-\d{2}$/.test(parsedResult.date)
+          ? parsedResult.date.slice(0, 7)
+          : currentYearMonth;
+
       await createExpense({
         description: parsedResult.description,
         amount: parsedResult.amount,
@@ -77,7 +82,7 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
         categoryName: parsedResult.categoryName || 'General',
         eventName: parsedResult.eventName || null,
         userId: userDetails.userId,
-        yearMonth: currentYearMonth,
+        yearMonth: expenseYearMonth,
       });
 
       // Invalidate queries so feed, dashboard, categories, events, and AI insight update
@@ -87,6 +92,7 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['months'] });
       queryClient.invalidateQueries({ queryKey: ['aiMonthlyInsight'] });
+      await fetchMonths(userDetails.userId);
 
       setSuccessMsg(`Logged "${parsedResult.description}" for ₹${parsedResult.amount.toLocaleString('en-IN')}!`);
       setParsedResult(null);

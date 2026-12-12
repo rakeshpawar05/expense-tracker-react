@@ -35,18 +35,28 @@ export const MonthsPage = () => {
     enabled: Boolean(userDetails?.userId),
   });
 
+  const formatMonthLabel = (yearMonthStr, fallbackName) => {
+    if (yearMonthStr && /^\d{4}-\d{2}$/.test(yearMonthStr)) {
+      const [year, month] = yearMonthStr.split('-');
+      const d = new Date(parseInt(year, 10), parseInt(month, 10) - 1, 1);
+      return `${d.toLocaleDateString('en-US', { month: 'long' })},${year}`;
+    }
+    return fallbackName || yearMonthStr;
+  };
+
   const saveMutation = useMutation({
     mutationFn: async ({ id, yearMonth, earning }) => {
+      const formattedName = formatMonthLabel(yearMonth, yearMonth);
       if (id) {
         return await updateMonthApi(id, {
-          name: yearMonth,
+          name: formattedName,
           yearMonth,
           earning: parseFloat(earning) || 0,
           userId: userDetails.userId,
         });
       } else {
         return await createMonthApi({
-          name: yearMonth,
+          name: formattedName,
           yearMonth,
           earning: parseFloat(earning) || 0,
           userId: userDetails.userId,
@@ -176,7 +186,7 @@ export const MonthsPage = () => {
                       </div>
                       <div>
                         <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                          {m.name || m.yearMonth}
+                          {formatMonthLabel(m.yearMonth, m.name)}
                           {isCurrent && (
                             <span className="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 text-[10px] font-bold">
                               Active
@@ -323,7 +333,7 @@ export const MonthsPage = () => {
         <ExpenseListModal
           isOpen={Boolean(activeSelectedMonth)}
           onClose={() => setSelectedMonth(null)}
-          title={`Month Cycle: ${activeSelectedMonth.name || activeSelectedMonth.yearMonth}`}
+          title={`Month Cycle: ${formatMonthLabel(activeSelectedMonth.yearMonth, activeSelectedMonth.name)}`}
           subtitle={`Income Baseline: ₹${(activeSelectedMonth.earning || 0).toLocaleString('en-IN')}`}
           badgeText="Month Breakdown"
           badgeVariant="success"

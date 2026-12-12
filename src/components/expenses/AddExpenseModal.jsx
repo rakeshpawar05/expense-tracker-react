@@ -16,7 +16,7 @@ export const AddExpenseModal = ({
   defaultEvent = '',
   initialData = null,
 }) => {
-  const { userDetails, currentYearMonth } = useAuth();
+  const { userDetails, currentYearMonth, fetchMonths } = useAuth();
   const queryClient = useQueryClient();
 
   const [aiInput, setAiInput] = useState('');
@@ -44,10 +44,12 @@ export const AddExpenseModal = ({
     }
   }, [isOpen, initialData]);
 
+  const targetYearMonth = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.slice(0, 7) : currentYearMonth;
+
   useEffect(() => {
     if (isOpen && userDetails?.userId) {
       // Fetch available categories and events
-      getCategoriesApi(userDetails.userId, currentYearMonth)
+      getCategoriesApi(userDetails.userId, targetYearMonth)
         .then((res) => {
           if (Array.isArray(res.data)) {
             setCategories(res.data);
@@ -71,7 +73,7 @@ export const AddExpenseModal = ({
         })
         .catch(console.error);
     }
-  }, [isOpen, userDetails?.userId, currentYearMonth, defaultCategory, defaultEvent, initialData]);
+  }, [isOpen, userDetails?.userId, targetYearMonth, defaultCategory, defaultEvent, initialData]);
 
   const handleAiAutoFill = async () => {
     if (!aiInput.trim() || parsingAi) return;
@@ -117,7 +119,7 @@ export const AddExpenseModal = ({
         categoryName: chosenCategory || 'General',
         eventName: chosenEvent.trim() ? chosenEvent.trim() : null,
         userId: userDetails.userId,
-        yearMonth: currentYearMonth,
+        yearMonth: targetYearMonth,
       });
 
       // Invalidate queries so dashboard, expenses feed, categories, and events update immediately
@@ -127,6 +129,7 @@ export const AddExpenseModal = ({
       queryClient.invalidateQueries({ queryKey: ['events'] });
       queryClient.invalidateQueries({ queryKey: ['months'] });
       queryClient.invalidateQueries({ queryKey: ['aiMonthlyInsight'] });
+      await fetchMonths(userDetails.userId);
 
       // Reset form
       setDescription('');
