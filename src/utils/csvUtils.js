@@ -149,7 +149,20 @@ const csvEscape = (value) => {
   return s;
 };
 
+export const sortExpensesChronologically = (expenses = []) =>
+  [...expenses].sort((a, b) => {
+    const dateA = a?.date || '';
+    const dateB = b?.date || '';
+    if (dateA !== dateB) {
+      if (!dateA) return 1;
+      if (!dateB) return -1;
+      return dateA.localeCompare(dateB);
+    }
+    return (Number(a?.id) || 0) - (Number(b?.id) || 0);
+  });
+
 export const exportExpensesToCsv = (expenses = [], filename = 'expenseflow-statement.csv') => {
+  const sortedExpenses = sortExpensesChronologically(expenses);
   const headers = [
     'Date',
     'Description',
@@ -163,7 +176,7 @@ export const exportExpensesToCsv = (expenses = [], filename = 'expenseflow-state
   ];
 
   const lines = [headers.join(',')];
-  expenses.forEach((e) => {
+  sortedExpenses.forEach((e) => {
     const gross = e.amount ?? 0;
     const reimb = e.reimbursableAmount ?? 0;
     const net = e.netAmount ?? Math.max(0, gross - reimb);
@@ -211,23 +224,24 @@ const htmlEscape = (value) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
-export const openPrintableStatement = ({ title, subtitle, expenses = [] }) => {
-  const win = window.open('', '_blank', 'width=960,height=720');
+export const openPrintableStatement = ({ title, subtitle, expenses = [], targetWindow = null }) => {
+  const win = targetWindow || window.open('', '_blank', 'width=960,height=720');
   if (!win) {
     alert('Please allow pop-ups in your browser to save or print the PDF statement.');
     return;
   }
 
-  const totalPaid = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
-  const totalNet = expenses.reduce(
+  const sortedExpenses = sortExpensesChronologically(expenses);
+  const totalPaid = sortedExpenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+  const totalNet = sortedExpenses.reduce(
     (sum, e) => sum + (e.netAmount ?? Math.max(0, (e.amount || 0) - (e.reimbursableAmount || 0))),
     0
   );
-  const cardTotal = expenses
+  const cardTotal = sortedExpenses
     .filter((e) => e.paymentMode === 'CREDIT_CARD')
     .reduce((sum, e) => sum + (e.amount || 0), 0);
 
-  const rowsHtml = expenses
+  const rowsHtml = sortedExpenses
     .map((e) => {
       const gross = e.amount || 0;
       const reimb = e.reimbursableAmount || 0;
@@ -253,6 +267,7 @@ export const openPrintableStatement = ({ title, subtitle, expenses = [] }) => {
     })
     .join('');
 
+  win.document.open();
   win.document.write(`
     <!DOCTYPE html>
     <html>
@@ -284,7 +299,7 @@ export const openPrintableStatement = ({ title, subtitle, expenses = [] }) => {
           </div>
         </div>
         <div class="summary">
-          <div class="card"><span>Transactions</span><strong>${expenses.length}</strong></div>
+          <div class="card"><span>Transactions</span><strong>${sortedExpenses.length}</strong></div>
           <div class="card"><span>Total Paid</span><strong>₹${totalPaid.toLocaleString('en-IN')}</strong></div>
           <div class="card"><span>Net Personal Spend</span><strong>₹${totalNet.toLocaleString('en-IN')}</strong></div>
           <div class="card"><span>Credit Card Spend</span><strong>₹${cardTotal.toLocaleString('en-IN')}</strong></div>
@@ -302,7 +317,13 @@ export const openPrintableStatement = ({ title, subtitle, expenses = [] }) => {
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-        <script>window.onload = () => { window.print(); };</script>
+        <script>
+          if (document.readyState === 'complete') {
+            setTimeout(function () { window.print(); }, 100);
+          } else {
+            window.addEventListener('load', function () { window.print(); });
+          }
+        </script>
       </body>
     </html>
   `);

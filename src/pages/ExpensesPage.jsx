@@ -30,6 +30,8 @@ export const ExpensesPage = () => {
   const [modalInitialData, setModalInitialData] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
   const [deletingExpense, setDeletingExpense] = useState(null);
+  const [exportingMode, setExportingMode] = useState(null); // 'csv' | 'pdf' | null
+  const [exportError, setExportError] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(searchTerm.trim()), 350);
@@ -113,16 +115,127 @@ export const ExpensesPage = () => {
     },
   });
 
-  // Flatten items from all pages (also apply source & split filters when searching)
-  const rawExpenses = data?.pages.flatMap((page) => page.items || []) || [];
-  const allExpenses = rawExpenses.filter((e) => {
-    if (splitsOnly && !(e.reimbursableAmount > 0 && !e.reimbursed)) return false;
-    if (sourceFilter === 'BANK') return e.paymentMode !== 'CREDIT_CARD';
+  const matchesClientFilters = (expense) => {
+    if (splitsOnly && !(expense.reimbursableAmount > 0 && !expense.reimbursed)) return false;
+    if (sourceFilter === 'BANK') return expense.paymentMode !== 'CREDIT_CARD';
     if (sourceFilter.startsWith('CARD:')) {
-      return e.paymentMode === 'CREDIT_CARD' && Number(e.creditCardId) === filterCardId;
+      return expense.paymentMode === 'CREDIT_CARD' && Number(expense.creditCardId) === filterCardId;
     }
     return true;
-  });
+  };
+
+  // Flatten items from all pages (also apply source & split filters when searching)
+  const rawExpenses = data?.pages.flatMap((page) => page.items || []) || [];
+  const allExpenses = rawExpenses.filter(matchesClientFilters);
+
+  const fetchAllMatchingExpenses = async () => {
+    if (!hasNextPage) {
+      return allExpenses;
+    }
+
+    const pages = data?.pages || [];
+    const collected = [...rawExpenses];
+    let cursor = pages[pages.length - 1]?.nextCursor || null;
+    let hasMore = Boolean(hasNextPage && cursor);
+    let pageCount = 0;
+
+    while (hasMore && cursor && pageCount < 50) {
+      pageCount += 1;
+      const res = debouncedSearch
+        ? await searchExpenses({
+            userId: userDetails.userId,
+            yearMonth: currentYearMonth,
+            limit: 200,
+            cursor,
+            expenseName: debouncedSearch,
+          })
+        : await getExpenseFeedPaginated({
+            userId: userDetails.userId,
+            yearMonth: currentYearMonth,
+            limit: 200,
+            cursor,
+            ...(filterPaymentMode ? { paymentMode: filterPaymentMode } : {}),
+            ...(filterCardId ? { creditCardId: filterCardId } : {}),
+          });
+
+      const batch = res.data?.items || [];
+      collected.push(...batch);
+
+      const nextCursor = res.data?.nextCursor || null;
+      hasMore = Boolean(res.data?.hasMore && nextCursor && nextCursor !== cursor);
+      cursor = nextCursor;
+    }
+
+    const seenIds = new Set();
+    const unique = [];
+    for (const item of collected) {
+      if (item?.id != null) {
+        if (seenIds.has(item.id)) continue;
+        seenIds.add(item.id);
+      }
+      if (matchesClientFilters(item)) {
+        unique.push(item);
+      }
+    }
+    return unique;
+  };
+
+  const handleExportCsv = async () => {
+    setExportError('');
+    setExportingMode('csv');
+    try {
+      const fullList = await fetchAllMatchingExpenses();
+      if (fullList.length === 0) {
+        setExportError('No matching transactions found to export.');
+        return;
+      }
+      exportExpensesToCsv(fullList, `expenseflow-${currentYearMonth || 'statement'}.csv`);
+    } catch {
+      setExportError('Could not load all transactions for CSV export. Please try again.');
+    } finally {
+      setExportingMode(null);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    setExportError('');
+    // Open popup synchronously inside user click gesture so async page fetching isn't blocked
+    const targetWindow = hasNextPage ? window.open('', '_blank', 'width=960,height=720') : null;
+    if (hasNextPage && !targetWindow) {
+      alert('Please allow pop-ups in your browser to save or print the PDF statement.');
+      return;
+    }
+    if (targetWindow) {
+      targetWindow.document.title = 'Preparing ExpenseFlow Statement...';
+      targetWindow.document.body.innerHTML =
+        '<p style="font-family:sans-serif;padding:24px;color:#334155">Preparing statement…</p>';
+    }
+
+    setExportingMode('pdf');
+    try {
+      const fullList = await fetchAllMatchingExpenses();
+      if (fullList.length === 0) {
+        if (targetWindow && !targetWindow.closed) {
+          targetWindow.close();
+        }
+        setExportError('No matching transactions found to export.');
+        return;
+      }
+      openPrintableStatement({
+        title: `Expense Statement (${formatYearMonthDisplay(currentYearMonth)})`,
+        subtitle: `Active Period: ${formatYearMonthDisplay(currentYearMonth)}`,
+        expenses: fullList,
+        targetWindow,
+      });
+    } catch {
+      if (targetWindow && !targetWindow.closed) {
+        targetWindow.close();
+      }
+      setExportError('Could not load all transactions for PDF statement. Please try again.');
+    } finally {
+      setExportingMode(null);
+    }
+  };
 
   // Group expenses by date
   const groupedExpenses = allExpenses.reduce((groups, expense) => {
@@ -174,31 +287,25 @@ export const ExpensesPage = () => {
             <Upload size={15} />
             <span>Import CSV</span>
           </Button>
-          {allExpenses.length > 0 && (
+          {(allExpenses.length > 0 || hasNextPage) && (
             <>
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() =>
-                  exportExpensesToCsv(allExpenses, `expenseflow-${currentYearMonth || 'statement'}.csv`)
-                }
+                disabled={Boolean(exportingMode)}
+                onClick={handleExportCsv}
               >
                 <Download size={15} />
-                <span>CSV</span>
+                <span>{exportingMode === 'csv' ? 'Exporting...' : 'CSV'}</span>
               </Button>
               <Button
                 type="button"
                 variant="secondary"
-                onClick={() =>
-                  openPrintableStatement({
-                    title: `Expense Statement (${formatYearMonthDisplay(currentYearMonth)})`,
-                    subtitle: `Active Period: ${formatYearMonthDisplay(currentYearMonth)}`,
-                    expenses: allExpenses,
-                  })
-                }
+                disabled={Boolean(exportingMode)}
+                onClick={handleExportPdf}
               >
                 <Printer size={15} />
-                <span>PDF</span>
+                <span>{exportingMode === 'pdf' ? 'Preparing...' : 'PDF'}</span>
               </Button>
             </>
           )}
@@ -208,6 +315,19 @@ export const ExpensesPage = () => {
           </Button>
         </div>
       </div>
+
+      {exportError && (
+        <div className="rounded-xl border border-rose-500/25 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-300 flex items-center justify-between gap-2">
+          <span>{exportError}</span>
+          <button
+            type="button"
+            onClick={() => setExportError('')}
+            className="text-rose-200 hover:text-white underline shrink-0"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* AI Smart Expense Input Bar */}
       <AiSmartExpenseBar onOpenModalWithData={handleOpenModalWithData} />
