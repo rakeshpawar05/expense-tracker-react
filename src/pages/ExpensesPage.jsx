@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { getExpenseFeedPaginated, searchExpenses, deleteExpense } from '../../src/api/expenseApi';
+import { getExpenseFeedPaginated, searchExpenses, deleteExpense, toggleReimbursementApi } from '../../src/api/expenseApi';
 import { getCreditCardsOverviewApi } from '../api/creditCardApi';
 import { ExpenseCard } from '../components/expenses/ExpenseCard';
 import { Button } from '../components/common/Button';
 import { GlassCard } from '../components/common/GlassCard';
 import { QueryErrorCard } from '../components/common/QueryErrorCard';
-import { Search, Loader2, Plus, Inbox, X } from 'lucide-react';
+import { Search, Loader2, Plus, Inbox, X, Upload, Download, Printer } from 'lucide-react';
 import { AddExpenseModal } from '../components/expenses/AddExpenseModal';
 import { EditExpenseModal } from '../components/expenses/EditExpenseModal';
+import { ImportExpensesCsvModal } from '../components/expenses/ImportExpensesCsvModal';
 import { AiSmartExpenseBar } from '../components/expenses/AiSmartExpenseBar';
 import { ConfirmDeleteModal } from '../components/common/ConfirmDeleteModal';
+import { formatYearMonthDisplay } from '../utils/dateFormat';
+import { exportExpensesToCsv, openPrintableStatement } from '../utils/csvUtils';
 import { invalidateFinancialQueries } from '../utils/queryInvalidation';
 
 export const ExpensesPage = () => {
@@ -21,7 +24,9 @@ export const ExpensesPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [sourceFilter, setSourceFilter] = useState('ALL'); // 'ALL' | 'BANK' | 'CARD:<id>'
+  const [splitsOnly, setSplitsOnly] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [modalInitialData, setModalInitialData] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
   const [deletingExpense, setDeletingExpense] = useState(null);
@@ -101,9 +106,17 @@ export const ExpensesPage = () => {
     },
   });
 
-  // Flatten items from all pages (also apply source filter when searching)
+  const toggleReimbursementMutation = useMutation({
+    mutationFn: (id) => toggleReimbursementApi(id),
+    onSuccess: () => {
+      invalidateFinancialQueries(queryClient);
+    },
+  });
+
+  // Flatten items from all pages (also apply source & split filters when searching)
   const rawExpenses = data?.pages.flatMap((page) => page.items || []) || [];
   const allExpenses = rawExpenses.filter((e) => {
+    if (splitsOnly && !(e.reimbursableAmount > 0 && !e.reimbursed)) return false;
     if (sourceFilter === 'BANK') return e.paymentMode !== 'CREDIT_CARD';
     if (sourceFilter.startsWith('CARD:')) {
       return e.paymentMode === 'CREDIT_CARD' && Number(e.creditCardId) === filterCardId;
@@ -156,10 +169,44 @@ export const ExpensesPage = () => {
           <p className="text-xs text-slate-400">Continuous feed of transactions for this period</p>
         </div>
 
-        <Button onClick={() => setIsAddModalOpen(true)}>
-          <Plus size={16} />
-          <span>Add Expense</span>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" variant="secondary" onClick={() => setIsImportModalOpen(true)}>
+            <Upload size={15} />
+            <span>Import CSV</span>
+          </Button>
+          {allExpenses.length > 0 && (
+            <>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  exportExpensesToCsv(allExpenses, `expenseflow-${currentYearMonth || 'statement'}.csv`)
+                }
+              >
+                <Download size={15} />
+                <span>CSV</span>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() =>
+                  openPrintableStatement({
+                    title: `Expense Statement (${formatYearMonthDisplay(currentYearMonth)})`,
+                    subtitle: `Active Period: ${formatYearMonthDisplay(currentYearMonth)}`,
+                    expenses: allExpenses,
+                  })
+                }
+              >
+                <Printer size={15} />
+                <span>PDF</span>
+              </Button>
+            </>
+          )}
+          <Button onClick={() => setIsAddModalOpen(true)}>
+            <Plus size={16} />
+            <span>Add Expense</span>
+          </Button>
+        </div>
       </div>
 
       {/* AI Smart Expense Input Bar */}
@@ -188,7 +235,19 @@ export const ExpensesPage = () => {
           )}
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setSplitsOnly((prev) => !prev)}
+            className={`px-3 py-2 rounded-xl text-xs font-semibold border transition ${
+              splitsOnly
+                ? 'bg-amber-500/15 border-amber-500/60 text-amber-300'
+                : 'bg-slate-900 border-slate-700/80 text-slate-400 hover:text-white'
+            }`}
+          >
+            Pending Splits Only
+          </button>
+
           {creditCards.length > 0 && (
             <select
               value={sourceFilter}
@@ -263,6 +322,7 @@ export const ExpensesPage = () => {
                       expense={expense}
                       onEdit={(exp) => setEditingExpense(exp)}
                       onDelete={(id, exp) => setDeletingExpense(exp || { id })}
+                      onToggleReimbursed={(id) => toggleReimbursementMutation.mutate(id)}
                     />
                   ))}
                 </div>
@@ -306,6 +366,11 @@ export const ExpensesPage = () => {
         isOpen={Boolean(editingExpense)}
         onClose={() => setEditingExpense(null)}
         expense={editingExpense}
+      />
+
+      <ImportExpensesCsvModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
       />
 
       <ConfirmDeleteModal

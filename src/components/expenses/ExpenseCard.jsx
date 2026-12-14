@@ -1,8 +1,12 @@
 import React from 'react';
 import { Badge } from '../common/Badge';
-import { Trash2, Edit3, Calendar, CreditCard as CreditCardIcon } from 'lucide-react';
+import { Trash2, Edit3, Calendar, CreditCard as CreditCardIcon, CheckCircle2, Clock } from 'lucide-react';
 
-export const ExpenseCard = ({ expense, onEdit, onDelete }) => {
+export const ExpenseCard = ({ expense, onEdit, onDelete, onToggleReimbursed }) => {
+  const reimb = expense.reimbursableAmount || 0;
+  const hasSplit = reimb > 0;
+  const netShare = expense.netAmount ?? Math.max(0, (expense.amount || 0) - reimb);
+
   return (
     <div className="glass-card p-4 rounded-xl flex items-center justify-between gap-4 group hover:border-slate-700/80 transition-all">
       <div className="flex items-center gap-3.5 min-w-0">
@@ -39,14 +43,41 @@ export const ExpenseCard = ({ expense, onEdit, onDelete }) => {
                 {expense.creditCardName || 'Credit Card'}
               </Badge>
             )}
+
+            {hasSplit && (
+              <button
+                type="button"
+                onClick={() => onToggleReimbursed && onToggleReimbursed(expense.id)}
+                title={expense.reimbursed ? 'Mark split as pending' : 'Mark reimbursement as settled'}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold border transition ${
+                  expense.reimbursed
+                    ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300 hover:bg-emerald-500/25'
+                    : 'bg-amber-500/15 border-amber-500/35 text-amber-300 hover:bg-amber-500/25'
+                }`}
+              >
+                {expense.reimbursed ? <CheckCircle2 size={10} /> : <Clock size={10} />}
+                <span>
+                  {expense.reimbursed
+                    ? `Split Settled (₹${reimb.toLocaleString('en-IN')})`
+                    : `Owed ₹${reimb.toLocaleString('en-IN')} • Tap to Settle`}
+                </span>
+              </button>
+            )}
           </div>
         </div>
       </div>
 
       <div className="flex items-center gap-3 flex-shrink-0">
-        <span className="text-sm font-bold text-rose-400 font-mono">
-          -₹{expense.amount.toLocaleString('en-IN')}
-        </span>
+        <div className="text-right">
+          <span className="text-sm font-bold text-rose-400 font-mono block">
+            -₹{expense.amount.toLocaleString('en-IN')}
+          </span>
+          {hasSplit && (
+            <span className="text-[10px] text-indigo-300 font-mono block">
+              My share: ₹{netShare.toLocaleString('en-IN')}
+            </span>
+          )}
+        </div>
 
         <div className="flex items-center gap-1">
           {onEdit && (

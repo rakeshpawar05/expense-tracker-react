@@ -24,6 +24,8 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
   const [customEvent, setCustomEvent] = useState('');
   const [paymentMode, setPaymentMode] = useState('BANK');
   const [creditCardId, setCreditCardId] = useState('');
+  const [reimbursableAmount, setReimbursableAmount] = useState('');
+  const [reimbursed, setReimbursed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -40,6 +42,8 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
       setCustomEvent('');
       setPaymentMode(expense.paymentMode || 'BANK');
       setCreditCardId(expense.creditCardId ? String(expense.creditCardId) : '');
+      setReimbursableAmount(expense.reimbursableAmount ? String(expense.reimbursableAmount) : '');
+      setReimbursed(Boolean(expense.reimbursed));
     }
   }, [isOpen, expense]);
 
@@ -93,9 +97,17 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
         return;
       }
 
+      const totalPaidInt = parseInt(amount, 10);
+      const splitInt = reimbursableAmount ? parseInt(reimbursableAmount, 10) : 0;
+      if (splitInt < 0 || splitInt > totalPaidInt) {
+        setErrorMsg('Reimbursable split amount cannot exceed total paid amount.');
+        setLoading(false);
+        return;
+      }
+
       await updateExpense(expense.id, {
         description: description.trim(),
-        amount: parseInt(amount, 10),
+        amount: totalPaidInt,
         date,
         categoryName: chosenCategory || null,
         eventName: chosenEvent ? chosenEvent : '',
@@ -103,6 +115,8 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
         yearMonth: targetYearMonth,
         paymentMode,
         creditCardId: paymentMode === 'CREDIT_CARD' && creditCardId ? Number(creditCardId) : null,
+        reimbursableAmount: splitInt,
+        reimbursed: splitInt > 0 ? reimbursed : false,
       });
 
       invalidateFinancialQueries(queryClient);
@@ -292,6 +306,34 @@ export const EditExpenseModal = ({ isOpen, onClose, expense }) => {
                 ))}
               </select>
             )
+          )}
+        </div>
+
+        {/* Optional Split / Reimbursement */}
+        <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2.5">
+          <div className="flex items-center justify-between">
+            <label className="text-slate-300 font-medium">Split / Reimbursable Amount (₹)</label>
+            <span className="text-[10px] text-slate-500">Optional</span>
+          </div>
+          <input
+            type="number"
+            min="0"
+            max={amount || undefined}
+            value={reimbursableAmount}
+            onChange={(e) => setReimbursableAmount(e.target.value)}
+            placeholder="0"
+            className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+          />
+          {parseInt(reimbursableAmount || '0', 10) > 0 && (
+            <label className="flex items-center gap-2 text-[11px] text-slate-300 cursor-pointer pt-0.5">
+              <input
+                type="checkbox"
+                checked={reimbursed}
+                onChange={(e) => setReimbursed(e.target.checked)}
+                className="rounded border-slate-600 bg-slate-800 text-emerald-500"
+              />
+              <span>Reimbursement received (mark split as settled)</span>
+            </label>
           )}
         </div>
 

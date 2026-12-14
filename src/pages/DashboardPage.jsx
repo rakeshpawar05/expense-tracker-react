@@ -7,6 +7,7 @@ import { KpiCard } from '../components/dashboard/KpiCard';
 import { CategoryDonut } from '../components/dashboard/CategoryDonut';
 import { TopExpensesCard } from '../components/dashboard/TopExpensesCard';
 import { AiMonthlyInsightCard } from '../components/dashboard/AiMonthlyInsightCard';
+import { TrendChartCard } from '../components/dashboard/TrendChartCard';
 import { QueryErrorCard } from '../components/common/QueryErrorCard';
 import { formatYearMonthDisplay } from '../utils/dateFormat';
 import { ArrowUpRight, ArrowDownRight, Wallet, Activity, CreditCard as CreditCardIcon, ArrowRight } from 'lucide-react';
@@ -33,6 +34,7 @@ export const DashboardPage = () => {
   const creditCardExpenseTotal = data?.creditCardExpenseTotal ?? 0;
   const cardBillsPaidTotal = data?.cardBillsPaidTotal ?? 0;
   const cashFlowBalance = data?.cashFlowBalance ?? balance;
+  const pendingReimbursementTotal = data?.pendingReimbursementTotal ?? 0;
   const totalCardUnpaidDue = data?.totalCardUnpaidDue ?? 0;
   const nearestCardDueDate = data?.nearestCardDueDate ?? null;
   const hasCreditCards = Boolean(data?.hasCreditCards);
@@ -114,7 +116,9 @@ export const DashboardPage = () => {
               title="Net Balance"
               amount={balance}
               subtitle={
-                showCardBreakdown
+                pendingReimbursementTotal > 0
+                  ? `Bank Cash: ₹${cashFlowBalance.toLocaleString('en-IN')} • Owed: ₹${pendingReimbursementTotal.toLocaleString('en-IN')}`
+                  : showCardBreakdown
                   ? `Bank Cash Left: ₹${cashFlowBalance.toLocaleString('en-IN')}`
                   : 'Remaining Surplus'
               }
@@ -201,6 +205,9 @@ export const DashboardPage = () => {
               <TopExpensesCard expenses={topExpenses} />
             </div>
           </div>
+
+          {/* 6M / 12M Wealth & Burn-Rate Trends */}
+          <TrendChartCard />
         </>
       )}
     </div>

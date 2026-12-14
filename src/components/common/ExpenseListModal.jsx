@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import { AiCategoryAuditCard } from '../categories/AiCategoryAuditCard';
 import { AiEventAuditCard } from '../events/AiEventAuditCard';
 import { AiMonthDeltaCard } from '../months/AiMonthDeltaCard';
-import { Calendar, Plus, ExternalLink, Receipt, Trash2, Edit3 } from 'lucide-react';
+import { Calendar, Plus, ExternalLink, Receipt, Trash2, Edit3, Download, Printer } from 'lucide-react';
+import { exportExpensesToCsv, openPrintableStatement } from '../../utils/csvUtils';
 
 export const ExpenseListModal = ({
   isOpen,
@@ -152,8 +153,8 @@ export const ExpenseListModal = ({
         </div>
 
         {/* Modal Actions */}
-        <div className="flex items-center justify-between pt-3 border-t border-slate-800 text-xs">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800 text-xs">
+          <div className="flex flex-wrap items-center gap-1.5">
             {onNavigateToFeed && (
               <Button
                 variant="ghost"
@@ -164,6 +165,35 @@ export const ExpenseListModal = ({
                 <span>Go to Expenses Page</span>
                 <ExternalLink size={13} />
               </Button>
+            )}
+            {expenses.length > 0 && (
+              <>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    exportExpensesToCsv(
+                      expenses,
+                      `${(title || 'statement').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`
+                    )
+                  }
+                  className="gap-1"
+                >
+                  <Download size={12} />
+                  <span>CSV</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => openPrintableStatement({ title, subtitle, expenses })}
+                  className="gap-1"
+                >
+                  <Printer size={12} />
+                  <span>PDF</span>
+                </Button>
+              </>
             )}
           </div>
 

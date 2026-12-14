@@ -35,6 +35,7 @@ export const AddExpenseModal = ({
   const [customEvent, setCustomEvent] = useState('');
   const [paymentMode, setPaymentMode] = useState('BANK');
   const [creditCardId, setCreditCardId] = useState('');
+  const [reimbursableAmount, setReimbursableAmount] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -54,6 +55,7 @@ export const AddExpenseModal = ({
       setEventName(initialData.eventName || defaultEvent || '');
       setPaymentMode(initialData.paymentMode || 'BANK');
       setCreditCardId(initialData.creditCardId ? String(initialData.creditCardId) : '');
+      setReimbursableAmount(initialData.reimbursableAmount ? String(initialData.reimbursableAmount) : '');
     } else {
       setDescription('');
       setAmount('');
@@ -62,6 +64,7 @@ export const AddExpenseModal = ({
       setEventName(defaultEvent || '');
       setPaymentMode('BANK');
       setCreditCardId('');
+      setReimbursableAmount('');
     }
   }, [isOpen, initialData, defaultCategory, defaultEvent, currentYearMonth]);
 
@@ -170,9 +173,17 @@ export const AddExpenseModal = ({
         return;
       }
 
+      const totalPaidInt = parseInt(amount, 10);
+      const splitInt = reimbursableAmount ? parseInt(reimbursableAmount, 10) : 0;
+      if (splitInt < 0 || splitInt > totalPaidInt) {
+        setErrorMsg('Reimbursable split amount cannot exceed the total paid amount.');
+        setLoading(false);
+        return;
+      }
+
       await createExpense({
         description: description.trim(),
-        amount: parseInt(amount, 10),
+        amount: totalPaidInt,
         date,
         categoryName: chosenCategory || 'General',
         eventName: chosenEvent.trim() ? chosenEvent.trim() : null,
@@ -180,6 +191,7 @@ export const AddExpenseModal = ({
         yearMonth: targetYearMonth,
         paymentMode,
         creditCardId: paymentMode === 'CREDIT_CARD' && creditCardId ? Number(creditCardId) : null,
+        reimbursableAmount: splitInt,
       });
 
       // Invalidate queries so dashboard, expenses feed, categories, events, months, and AI insights update immediately
@@ -401,6 +413,32 @@ export const AddExpenseModal = ({
                   ))}
                 </select>
               )
+            )}
+          </div>
+
+          {/* Optional Split / Reimbursement */}
+          <div className="p-3 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="text-slate-300 font-medium">Split / Reimbursable Amount (₹)</label>
+              <span className="text-[10px] text-slate-500">Optional</span>
+            </div>
+            <input
+              type="number"
+              min="0"
+              max={amount || undefined}
+              value={reimbursableAmount}
+              onChange={(e) => setReimbursableAmount(e.target.value)}
+              placeholder="e.g. 0 (amount owed back by friends/work)"
+              className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3.5 py-2 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+            />
+            {parseInt(reimbursableAmount || '0', 10) > 0 && parseInt(amount || '0', 10) > 0 && (
+              <p className="text-[11px] text-indigo-300">
+                Your net personal share:{' '}
+                <span className="font-mono font-bold">
+                  ₹{Math.max(0, parseInt(amount, 10) - parseInt(reimbursableAmount, 10)).toLocaleString('en-IN')}
+                </span>{' '}
+                (full ₹{parseInt(amount, 10).toLocaleString('en-IN')} still tracked on card/bank)
+              </p>
             )}
           </div>
 
