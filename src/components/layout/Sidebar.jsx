@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutDashboard,
   Receipt,
+  CreditCard,
   CalendarSync,
   PiggyBank,
   Tags,
@@ -21,7 +22,8 @@ import clsx from 'clsx';
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/expenses', label: 'Expenses', icon: Receipt },
-  { to: '/subscriptions', label: 'Subscriptions', icon: CalendarSync, badge: 'New' },
+  { to: '/cards', label: 'Credit Cards', icon: CreditCard, badge: 'New' },
+  { to: '/subscriptions', label: 'Subscriptions', icon: CalendarSync },
   { to: '/savings', label: 'Savings', icon: PiggyBank },
   { to: '/categories', label: 'Categories', icon: Tags },
   { to: '/months', label: 'Months', icon: Calendar },

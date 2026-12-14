@@ -5,6 +5,8 @@ export const invalidateFinancialQueries = (queryClient, { includeSubscriptions =
     ['categories'],
     ['events'],
     ['months'],
+    ['creditCards'],
+    ['creditCardPayments'],
     ['aiMonthlyInsight'],
     ['aiMonthDeltaInsight'],
     ['aiCategoryInsight'],

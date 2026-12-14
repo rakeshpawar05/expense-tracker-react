@@ -14,6 +14,7 @@ import { MonthsPage } from '../pages/MonthsPage';
 import { EventsPage } from '../pages/EventsPage';
 import { ChatbotPage } from '../pages/ChatbotPage';
 import { ProfilePage } from '../pages/ProfilePage';
+import { CreditCardsPage } from '../pages/CreditCardsPage';
 
 export const AppRoutes = () => {
   return (
@@ -28,6 +29,7 @@ export const AppRoutes = () => {
         <Route element={<AppLayout />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/expenses" element={<ExpensesPage />} />
+          <Route path="/cards" element={<CreditCardsPage />} />
           <Route path="/subscriptions" element={<SubscriptionsPage />} />
           <Route path="/savings" element={<SavingsPage />} />
           <Route path="/categories" element={<CategoriesPage />} />
