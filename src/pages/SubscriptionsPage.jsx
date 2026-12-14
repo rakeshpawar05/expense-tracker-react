@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
@@ -39,6 +39,15 @@ import {
   ChevronRight,
   Flame,
 } from 'lucide-react';
+
+const DEFAULT_SUBSCRIPTION_CATEGORIES = [
+  'Bills',
+  'Entertainment',
+  'Housing',
+  'Health',
+  'Food',
+  'Savings',
+];
 
 const PRESETS = [
   { name: 'Netflix Premium', amount: 649, category: 'Entertainment', cycle: 'MONTHLY', day: 1, payment: 'Credit Card' },
@@ -95,6 +104,28 @@ export const SubscriptionsPage = () => {
     },
     enabled: Boolean(userDetails?.userId && currentYearMonth),
   });
+
+  const categoryOptions = useMemo(() => {
+    const seen = new Map();
+    const addUnique = (rawName) => {
+      const trimmed = rawName?.trim();
+      if (!trimmed) return;
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) {
+        seen.set(key, trimmed);
+      }
+    };
+
+    DEFAULT_SUBSCRIPTION_CATEGORIES.forEach(addUnique);
+    categories.forEach((c) => addUnique(c?.name));
+    addUnique(categoryName);
+
+    return Array.from(seen.values());
+  }, [categories, categoryName]);
+
+  const selectedCategoryValue =
+    categoryOptions.find((opt) => opt.toLowerCase() === (categoryName || '').trim().toLowerCase()) ||
+    categoryName;
 
   const createMutation = useMutation({
     mutationFn: (subData) => createSubscriptionApi(subData),
@@ -646,19 +677,13 @@ export const SubscriptionsPage = () => {
               <div>
                 <label className="block text-slate-400 font-medium mb-1">Category</label>
                 <select
-                  value={categoryName}
+                  value={selectedCategoryValue}
                   onChange={(e) => setCategoryName(e.target.value)}
                   className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
                 >
-                  <option value="Bills">Bills</option>
-                  <option value="Entertainment">Entertainment</option>
-                  <option value="Housing">Housing</option>
-                  <option value="Health">Health</option>
-                  <option value="Food">Food</option>
-                  <option value="Savings">Savings</option>
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.name}>
-                      {c.name}
+                  {categoryOptions.map((catOpt) => (
+                    <option key={catOpt.toLowerCase()} value={catOpt}>
+                      {catOpt}
                     </option>
                   ))}
                 </select>
