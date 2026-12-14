@@ -23,3 +23,19 @@ export const updateSavingApi = async (id, savingData) => {
 export const deleteSavingApi = async (id) => {
   return await apiClient.delete(`/savings/${id}`);
 };
+
+export const getSavingGoalsApi = async (userId) => {
+  return await apiClient.get('/savings/goals', { params: { userId } });
+};
+
+export const createSavingGoalApi = async (goalData) => {
+  return await apiClient.post('/savings/goals', goalData);
+};
+
+export const updateSavingGoalApi = async (goalId, goalData) => {
+  return await apiClient.put(`/savings/goals/${goalId}`, goalData);
+};
+
+export const deleteSavingGoalApi = async (goalId) => {
+  return await apiClient.delete(`/savings/goals/${goalId}`);
+};

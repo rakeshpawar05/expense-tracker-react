@@ -18,6 +18,14 @@ export const createExpense = async (expenseData) => {
   return await apiClient.post('/expenses', expenseData);
 };
 
+export const createExpensesBulkApi = async (expenses) => {
+  return await apiClient.post('/expenses/bulk', expenses);
+};
+
+export const toggleReimbursementApi = async (id) => {
+  return await apiClient.patch(`/expenses/${id}/reimbursement`);
+};
+
 export const updateExpense = async (id, expenseData) => {
   return await apiClient.put(`/expenses/${id}`, expenseData);
 };

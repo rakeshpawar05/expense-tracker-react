@@ -28,6 +28,7 @@ import {
   MailCheck,
   KeyRound,
   RefreshCw,
+  Bell,
 } from 'lucide-react';
 
 export const ProfilePage = () => {
@@ -56,6 +57,8 @@ export const ProfilePage = () => {
   const [emailCooldown, setEmailCooldown] = useState(0);
   const [emailError, setEmailError] = useState('');
   const [emailSuccess, setEmailSuccess] = useState('');
+  const [alertsSuccess, setAlertsSuccess] = useState('');
+  const [alertsError, setAlertsError] = useState('');
 
   useEffect(() => {
     if (emailCooldown <= 0) return;
@@ -169,6 +172,24 @@ export const ProfilePage = () => {
     },
     onError: (err) => {
       setEmailError(getApiErrorMessage(err, 'Invalid or expired OTP code.'));
+    },
+  });
+
+  const updateAlertPrefsMutation = useMutation({
+    mutationFn: (payload) =>
+      updateUserProfileApi(userDetails.userId, {
+        name: profile?.name || userDetails?.name || 'User',
+        ...payload,
+      }),
+    onSuccess: (res) => {
+      setAlertsError('');
+      queryClient.setQueryData(['userProfile', userDetails?.userId], res.data);
+      setAlertsSuccess('Email notification preferences saved.');
+      setTimeout(() => setAlertsSuccess(''), 3500);
+    },
+    onError: (err) => {
+      setAlertsSuccess('');
+      setAlertsError(getApiErrorMessage(err, 'Failed to update alert preferences.'));
     },
   });
 
@@ -696,6 +717,74 @@ export const ProfilePage = () => {
                 </div>
               </form>
             )}
+          </GlassCard>
+
+          {/* Opt-In Email Alert Preferences */}
+          <GlassCard className="p-6 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-800/80">
+              <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-indigo-400 flex items-center justify-center">
+                <Bell size={17} />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-white">Email Notifications &amp; Alerts</h3>
+                <p className="text-[11px] text-slate-400">
+                  Opt in to Brevo email alerts for category budgets and upcoming subscription renewals
+                </p>
+              </div>
+            </div>
+
+            <InlineErrorBanner message={alertsError} onDismiss={() => setAlertsError('')} />
+
+            {alertsSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2 text-xs text-emerald-300">
+                <CheckCircle2 size={15} className="text-emerald-400 flex-shrink-0" />
+                <span>{alertsSuccess}</span>
+              </div>
+            )}
+
+            {!profile?.emailVerified && (
+              <p className="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/25 rounded-xl px-3.5 py-2.5">
+                Verify your email address above so alert emails can be delivered.
+              </p>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+                <div>
+                  <span className="text-white font-semibold block">Category Budget Alerts (80% &amp; 100%)</span>
+                  <span className="text-[11px] text-slate-400">
+                    Receive a one-time alert per month when spending crosses 80% or 100% of a category cap.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile?.budgetAlertsEnabled)}
+                  disabled={updateAlertPrefsMutation.isPending}
+                  onChange={(e) =>
+                    updateAlertPrefsMutation.mutate({ budgetAlertsEnabled: e.target.checked })
+                  }
+                  className="mt-0.5 rounded border-slate-600 bg-slate-800 text-indigo-500 focus:ring-indigo-500"
+                />
+              </label>
+
+              <label className="flex items-start justify-between gap-3 p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+                <div>
+                  <span className="text-white font-semibold block">Subscription Renewal Reminders</span>
+                  <span className="text-[11px] text-slate-400">
+                    Get notified 2–3 days before opted-in recurring bills or EMIs renew.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(profile?.subscriptionRemindersEnabled)}
+                  disabled={updateAlertPrefsMutation.isPending}
+                  onChange={(e) =>
+                    updateAlertPrefsMutation.mutate({ subscriptionRemindersEnabled: e.target.checked })
+                  }
+                  className="mt-0.5 rounded border-slate-600 bg-slate-800 text-indigo-500 focus:ring-indigo-500"
+                />
+              </label>
+            </div>
           </GlassCard>
         </>
       )}

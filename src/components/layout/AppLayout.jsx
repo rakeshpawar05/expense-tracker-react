@@ -3,6 +3,7 @@ import { Outlet } from 'react-router-dom';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 import { AddExpenseModal } from '../expenses/AddExpenseModal';
+import { BackendWakeBanner } from '../common/BackendWakeBanner';
 
 export const AppLayout = () => {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -24,6 +25,7 @@ export const AppLayout = () => {
         />
 
         <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto animate-in fade-in duration-200">
+          <BackendWakeBanner />
           <Outlet />
         </main>
       </div>

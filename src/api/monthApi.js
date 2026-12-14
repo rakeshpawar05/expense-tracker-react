@@ -19,3 +19,13 @@ export const updateMonthApi = async (id, monthData) => {
 export const deleteMonthApi = async (id) => {
   return await apiClient.delete(`/months/${id}`);
 };
+
+export const copyMonthCategoriesApi = async (monthId) => {
+  return await apiClient.post(`/months/${monthId}/copy-categories`);
+};
+
+export const copyYearMonthCategoriesApi = async (userId, yearMonth) => {
+  return await apiClient.post('/months/copy-categories', null, {
+    params: { userId, yearMonth },
+  });
+};

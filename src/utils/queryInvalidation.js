@@ -1,10 +1,13 @@
 export const invalidateFinancialQueries = (queryClient, { includeSubscriptions = false } = {}) => {
   const keys = [
     ['dashboard'],
+    ['dashboardTrends'],
     ['expenses'],
     ['categories'],
     ['events'],
     ['months'],
+    ['savings'],
+    ['savingGoals'],
     ['creditCards'],
     ['creditCardPayments'],
     ['aiMonthlyInsight'],

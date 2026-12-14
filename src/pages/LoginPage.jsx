@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/common/Button';
 import { GlassCard } from '../components/common/GlassCard';
+import { BackendWakeBanner } from '../components/common/BackendWakeBanner';
 import { Lock, User, AlertCircle, ArrowRight, Eye, EyeOff, MailCheck } from 'lucide-react';
 import { resendVerificationApi } from '../api/authApi';
 
@@ -72,6 +73,7 @@ export const LoginPage = () => {
         </div>
 
         <GlassCard className="p-8 border-slate-700/80 shadow-2xl">
+          <BackendWakeBanner compact />
           {error && (
             <div className="mb-5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-xs text-rose-300 space-y-2.5">
               <div className="flex items-center gap-2.5">
