@@ -10,6 +10,7 @@ import {
   logSubscriptionExpenseApi,
 } from '../api/subscriptionApi';
 import { getCategoriesApi } from '../api/categoryApi';
+import { getCreditCardsOverviewApi } from '../api/creditCardApi';
 import { GlassCard } from '../components/common/GlassCard';
 import { Button } from '../components/common/Button';
 import { Modal } from '../components/common/Modal';
@@ -38,6 +39,7 @@ import {
   Loader2,
   ChevronRight,
   Flame,
+  Bell,
 } from 'lucide-react';
 
 const DEFAULT_SUBSCRIPTION_CATEGORIES = [
@@ -75,6 +77,9 @@ export const SubscriptionsPage = () => {
   const [billingDay, setBillingDay] = useState(1);
   const [categoryName, setCategoryName] = useState('Bills');
   const [paymentMethod, setPaymentMethod] = useState('UPI AutoPay');
+  const [creditCardId, setCreditCardId] = useState('');
+  const [autoLog, setAutoLog] = useState(false);
+  const [reminderEmailEnabled, setReminderEmailEnabled] = useState(false);
   const [notes, setNotes] = useState('');
 
   // Logging animation state
@@ -104,6 +109,18 @@ export const SubscriptionsPage = () => {
     },
     enabled: Boolean(userDetails?.userId && currentYearMonth),
   });
+
+  const { data: cardsOverview } = useQuery({
+    queryKey: ['creditCards', userDetails?.userId],
+    queryFn: async () => {
+      const res = await getCreditCardsOverviewApi(userDetails.userId);
+      return res.data;
+    },
+    enabled: Boolean(userDetails?.userId),
+    staleTime: 1000 * 60,
+  });
+
+  const creditCards = cardsOverview?.cards || [];
 
   const categoryOptions = useMemo(() => {
     const seen = new Map();
@@ -192,6 +209,9 @@ export const SubscriptionsPage = () => {
     setBillingDay(1);
     setCategoryName('Bills');
     setPaymentMethod('UPI AutoPay');
+    setCreditCardId('');
+    setAutoLog(false);
+    setReminderEmailEnabled(false);
     setNotes('');
     setIsModalOpen(true);
   };
@@ -205,6 +225,9 @@ export const SubscriptionsPage = () => {
     setBillingDay(sub.billingDay || 1);
     setCategoryName(sub.categoryName || 'Bills');
     setPaymentMethod(sub.paymentMethod || 'UPI AutoPay');
+    setCreditCardId(sub.creditCardId ? String(sub.creditCardId) : '');
+    setAutoLog(Boolean(sub.autoLog));
+    setReminderEmailEnabled(Boolean(sub.reminderEmailEnabled));
     setNotes(sub.notes || '');
     setIsModalOpen(true);
   };
@@ -221,11 +244,16 @@ export const SubscriptionsPage = () => {
     setBillingCycle(preset.cycle);
     setBillingDay(preset.day);
     setPaymentMethod(preset.payment);
+    setCreditCardId('');
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!name.trim() || !amount) return;
+
+    const selectedCard = creditCardId
+      ? creditCards.find((c) => String(c.id) === String(creditCardId))
+      : null;
 
     const payload = {
       name: name.trim(),
@@ -233,7 +261,10 @@ export const SubscriptionsPage = () => {
       billingCycle,
       billingDay: parseInt(billingDay, 10) || 1,
       categoryName: categoryName.trim() || 'Bills',
-      paymentMethod: paymentMethod.trim() || 'AutoPay',
+      paymentMethod: selectedCard ? selectedCard.name : (paymentMethod.trim() || 'AutoPay'),
+      creditCardId: selectedCard ? selectedCard.id : null,
+      autoLog,
+      reminderEmailEnabled,
       notes: notes.trim(),
       userId: userDetails.userId,
     };
@@ -514,12 +545,26 @@ export const SubscriptionsPage = () => {
                         </span>
                       </div>
 
-                      <div className="text-right">
-                        {sub.paymentMethod && (
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        {sub.autoLog && (
+                          <span className="text-[10px] text-indigo-300 bg-indigo-500/15 px-2 py-0.5 rounded-md border border-indigo-500/30 inline-flex items-center gap-1">
+                            <Zap size={10} /> Auto-Log
+                          </span>
+                        )}
+                        {sub.reminderEmailEnabled && (
+                          <span className="text-[10px] text-amber-300 bg-amber-500/15 px-2 py-0.5 rounded-md border border-amber-500/30 inline-flex items-center gap-1">
+                            <Bell size={10} /> Remind
+                          </span>
+                        )}
+                        {sub.creditCardName ? (
+                          <span className="text-[10px] text-amber-300 bg-amber-500/10 px-2 py-0.5 rounded-md border border-amber-500/25 inline-flex items-center gap-1">
+                            <CreditCard size={10} /> {sub.creditCardName}
+                          </span>
+                        ) : sub.paymentMethod ? (
                           <span className="text-[10px] text-slate-400 bg-slate-900 px-2 py-0.5 rounded-md border border-slate-800">
                             {sub.paymentMethod}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     </div>
 
@@ -692,17 +737,33 @@ export const SubscriptionsPage = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label className="block text-slate-400 font-medium mb-1">Payment Method</label>
+                <label className="block text-slate-400 font-medium mb-1">Payment Source</label>
                 <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  value={creditCardId ? `CARD:${creditCardId}` : paymentMethod}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val.startsWith('CARD:')) {
+                      const cardIdStr = val.slice(5);
+                      const cardObj = creditCards.find((c) => String(c.id) === cardIdStr);
+                      setCreditCardId(cardIdStr);
+                      setPaymentMethod(cardObj ? cardObj.name : 'Credit Card');
+                    } else {
+                      setCreditCardId('');
+                      setPaymentMethod(val);
+                    }
+                  }}
                   className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
                 >
                   <option value="UPI AutoPay">UPI AutoPay</option>
-                  <option value="Credit Card">Credit Card</option>
+                  <option value="Credit Card">Credit Card (Unlinked)</option>
                   <option value="Debit Card">Debit Card</option>
                   <option value="NetBanking">NetBanking</option>
                   <option value="Cash / Manual">Cash / Manual</option>
+                  {creditCards.map((c) => (
+                    <option key={c.id} value={`CARD:${c.id}`}>
+                      Card: {c.name}{c.last4Digits ? ` (•••• ${c.last4Digits})` : ''}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -716,6 +777,38 @@ export const SubscriptionsPage = () => {
                   className="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                 />
               </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer hover:border-slate-700">
+                <input
+                  type="checkbox"
+                  checked={autoLog}
+                  onChange={(e) => setAutoLog(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-600 bg-slate-800 text-indigo-500 focus:ring-indigo-500"
+                />
+                <div>
+                  <span className="text-white font-semibold block">Auto-log on renewal date</span>
+                  <span className="text-[10px] text-slate-400">
+                    Automatically add expense on billing day (linked card supported).
+                  </span>
+                </div>
+              </label>
+
+              <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer hover:border-slate-700">
+                <input
+                  type="checkbox"
+                  checked={reminderEmailEnabled}
+                  onChange={(e) => setReminderEmailEnabled(e.target.checked)}
+                  className="mt-0.5 rounded border-slate-600 bg-slate-800 text-indigo-500 focus:ring-indigo-500"
+                />
+                <div>
+                  <span className="text-white font-semibold block">Email reminder (2–3 days ahead)</span>
+                  <span className="text-[10px] text-slate-400">
+                    Requires Subscription Reminders opted-in on Profile.
+                  </span>
+                </div>
+              </label>
             </div>
 
             <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-800">

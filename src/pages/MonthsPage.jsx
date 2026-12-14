@@ -26,6 +26,7 @@ export const MonthsPage = () => {
   const [editingMonth, setEditingMonth] = useState(null);
   const [yearMonthInput, setYearMonthInput] = useState(currentYearMonth);
   const [earningInput, setEarningInput] = useState('');
+  const [copyPrevCategories, setCopyPrevCategories] = useState(true);
   const [selectedMonth, setSelectedMonth] = useState(null);
   const [isAddExpenseOpen, setIsAddExpenseOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState(null);
@@ -49,7 +50,7 @@ export const MonthsPage = () => {
     formatMonthCommaLabel(yearMonthStr, fallbackName);
 
   const saveMutation = useMutation({
-    mutationFn: async ({ id, yearMonth, earning }) => {
+    mutationFn: async ({ id, yearMonth, earning, copyPreviousCategories }) => {
       const formattedName = formatMonthLabel(yearMonth, yearMonth);
       if (id) {
         return await updateMonthApi(id, {
@@ -64,6 +65,7 @@ export const MonthsPage = () => {
           yearMonth,
           earning: parseFloat(earning) || 0,
           userId: userDetails.userId,
+          copyPreviousCategories,
         });
       }
     },
@@ -102,6 +104,7 @@ export const MonthsPage = () => {
     setEditingMonth(null);
     setYearMonthInput(currentYearMonth);
     setEarningInput('');
+    setCopyPrevCategories(true);
     setIsModalOpen(true);
   };
 
@@ -120,6 +123,7 @@ export const MonthsPage = () => {
       id: editingMonth ? editingMonth.id : null,
       yearMonth: yearMonthInput,
       earning: earningInput,
+      copyPreviousCategories: copyPrevCategories,
     });
   };
 
@@ -352,6 +356,25 @@ export const MonthsPage = () => {
             />
             <p className="text-[11px] text-slate-500 mt-1">This sets your monthly budget baseline in the dashboard.</p>
           </div>
+
+          {!editingMonth && (
+            <label className="flex items-start gap-2.5 p-3 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer hover:border-slate-700 transition">
+              <input
+                type="checkbox"
+                checked={copyPrevCategories}
+                onChange={(e) => setCopyPrevCategories(e.target.checked)}
+                className="mt-0.5 rounded border-slate-600 bg-slate-800 text-indigo-500 focus:ring-indigo-500"
+              />
+              <div>
+                <span className="text-slate-200 font-semibold block">
+                  Copy categories &amp; monthly budgets from previous month
+                </span>
+                <span className="text-[11px] text-slate-400">
+                  Pre-populates your new cycle so category caps carry over automatically.
+                </span>
+              </div>
+            </label>
+          )}
 
           <div className="flex items-center justify-end gap-2.5 pt-4 border-t border-slate-800">
             <Button type="button" variant="ghost" onClick={() => setIsModalOpen(false)}>
