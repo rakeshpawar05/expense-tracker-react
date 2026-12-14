@@ -80,6 +80,12 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
           ? parsedResult.date.slice(0, 7)
           : currentYearMonth;
 
+      if (parsedResult.paymentMode === 'CREDIT_CARD' && !parsedResult.creditCardId) {
+        setSaving(false);
+        handleEditInModal();
+        return;
+      }
+
       await createExpense({
         description: parsedResult.description,
         amount: parsedResult.amount,
@@ -88,6 +94,8 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
         eventName: parsedResult.eventName || null,
         userId: userDetails.userId,
         yearMonth: expenseYearMonth,
+        paymentMode: parsedResult.paymentMode || 'BANK',
+        creditCardId: parsedResult.creditCardId || null,
       });
 
       invalidateFinancialQueries(queryClient);
@@ -274,6 +282,11 @@ export const AiSmartExpenseBar = ({ onOpenModalWithData }) => {
                 {parsedResult.eventName && (
                   <Badge variant="purple" className="text-[10px] py-0 px-1.5">
                     {parsedResult.eventName}
+                  </Badge>
+                )}
+                {parsedResult.paymentMode === 'CREDIT_CARD' && (
+                  <Badge variant="warning" className="text-[10px] py-0 px-1.5">
+                    {parsedResult.creditCardName || 'Credit Card'}
                   </Badge>
                 )}
               </div>

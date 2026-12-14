@@ -265,6 +265,22 @@ export const MonthsPage = () => {
                       </span>
                     </div>
                   </div>
+                  {(m.creditCardExpenseTotal > 0 || m.cardBillsPaidTotal > 0) && (
+                    <div className="mt-2 pt-2 border-t border-slate-800/60 flex items-center justify-between text-[10px] text-slate-400">
+                      <span>
+                        Card Spend:{' '}
+                        <span className="font-mono text-amber-300">
+                          ₹{(m.creditCardExpenseTotal || 0).toLocaleString('en-IN')}
+                        </span>
+                      </span>
+                      <span>
+                        Bills Paid:{' '}
+                        <span className="font-mono text-emerald-400">
+                          ₹{(m.cardBillsPaidTotal || 0).toLocaleString('en-IN')}
+                        </span>
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 <div

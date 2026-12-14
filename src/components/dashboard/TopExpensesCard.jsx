@@ -2,7 +2,7 @@ import React from 'react';
 import { GlassCard } from '../common/GlassCard';
 import { Badge } from '../common/Badge';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ReceiptText } from 'lucide-react';
+import { ArrowRight, ReceiptText, CreditCard as CreditCardIcon } from 'lucide-react';
 
 export const TopExpensesCard = ({ expenses = [] }) => {
   return (
@@ -43,7 +43,17 @@ export const TopExpensesCard = ({ expenses = [] }) => {
             <tbody className="divide-y divide-slate-800/60 text-slate-300">
               {expenses.map((expense) => (
                 <tr key={expense.id} className="hover:bg-slate-800/40 transition">
-                  <td className="py-3 font-medium text-white">{expense.description}</td>
+                  <td className="py-3 font-medium text-white">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span>{expense.description}</span>
+                      {expense.paymentMode === 'CREDIT_CARD' && (
+                        <Badge variant="warning" className="text-[10px] py-0 px-1.5 inline-flex items-center gap-1">
+                          <CreditCardIcon size={10} />
+                          {expense.creditCardName || 'Card'}
+                        </Badge>
+                      )}
+                    </div>
+                  </td>
                   <td className="py-3">
                     <Badge variant="primary">{expense.categoryName || 'General'}</Badge>
                   </td>

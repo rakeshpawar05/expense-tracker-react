@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getExpenseFeedPaginated, searchExpenses, deleteExpense } from '../../src/api/expenseApi';
+import { getCreditCardsOverviewApi } from '../api/creditCardApi';
 import { ExpenseCard } from '../components/expenses/ExpenseCard';
 import { Button } from '../components/common/Button';
 import { GlassCard } from '../components/common/GlassCard';
@@ -19,6 +20,7 @@ export const ExpensesPage = () => {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('ALL'); // 'ALL' | 'BANK' | 'CARD:<id>'
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [modalInitialData, setModalInitialData] = useState(null);
   const [editingExpense, setEditingExpense] = useState(null);
@@ -34,6 +36,27 @@ export const ExpensesPage = () => {
     setIsAddModalOpen(true);
   };
 
+  const { data: cardsOverview } = useQuery({
+    queryKey: ['creditCards', userDetails?.userId],
+    queryFn: async () => {
+      const res = await getCreditCardsOverviewApi(userDetails.userId);
+      return res.data;
+    },
+    enabled: Boolean(userDetails?.userId),
+    staleTime: 1000 * 60,
+  });
+
+  const creditCards = cardsOverview?.cards || [];
+  const filterPaymentMode =
+    sourceFilter === 'BANK'
+      ? 'BANK'
+      : sourceFilter.startsWith('CARD:')
+      ? 'CREDIT_CARD'
+      : undefined;
+  const filterCardId = sourceFilter.startsWith('CARD:')
+    ? Number(sourceFilter.slice(5))
+    : undefined;
+
   const {
     data,
     fetchNextPage,
@@ -43,7 +66,7 @@ export const ExpensesPage = () => {
     isError,
     refetch,
   } = useInfiniteQuery({
-    queryKey: ['expenses', userDetails?.userId, currentYearMonth, debouncedSearch],
+    queryKey: ['expenses', userDetails?.userId, currentYearMonth, debouncedSearch, sourceFilter],
     queryFn: async ({ pageParam = null }) => {
       if (debouncedSearch) {
         const res = await searchExpenses({
@@ -60,6 +83,8 @@ export const ExpensesPage = () => {
         yearMonth: currentYearMonth,
         limit: 20,
         cursor: pageParam,
+        ...(filterPaymentMode ? { paymentMode: filterPaymentMode } : {}),
+        ...(filterCardId ? { creditCardId: filterCardId } : {}),
       });
       return res.data;
     },
@@ -76,8 +101,15 @@ export const ExpensesPage = () => {
     },
   });
 
-  // Flatten items from all pages
-  const allExpenses = data?.pages.flatMap((page) => page.items || []) || [];
+  // Flatten items from all pages (also apply source filter when searching)
+  const rawExpenses = data?.pages.flatMap((page) => page.items || []) || [];
+  const allExpenses = rawExpenses.filter((e) => {
+    if (sourceFilter === 'BANK') return e.paymentMode !== 'CREDIT_CARD';
+    if (sourceFilter.startsWith('CARD:')) {
+      return e.paymentMode === 'CREDIT_CARD' && Number(e.creditCardId) === filterCardId;
+    }
+    return true;
+  });
 
   // Group expenses by date
   const groupedExpenses = allExpenses.reduce((groups, expense) => {
@@ -156,8 +188,26 @@ export const ExpensesPage = () => {
           )}
         </div>
 
-        <div className="text-xs text-slate-400 font-mono">
-          {allExpenses.length} transaction{allExpenses.length !== 1 ? 's' : ''} loaded
+        <div className="flex items-center gap-3 flex-wrap">
+          {creditCards.length > 0 && (
+            <select
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value)}
+              className="bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500 cursor-pointer"
+            >
+              <option value="ALL">All Payment Sources</option>
+              <option value="BANK">Bank / UPI / Cash</option>
+              {creditCards.map((c) => (
+                <option key={c.id} value={`CARD:${c.id}`}>
+                  Card: {c.name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <div className="text-xs text-slate-400 font-mono">
+            {allExpenses.length} transaction{allExpenses.length !== 1 ? 's' : ''} loaded
+          </div>
         </div>
       </GlassCard>
 

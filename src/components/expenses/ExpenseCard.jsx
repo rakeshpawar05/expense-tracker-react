@@ -1,6 +1,6 @@
 import React from 'react';
 import { Badge } from '../common/Badge';
-import { Trash2, Edit3, Calendar } from 'lucide-react';
+import { Trash2, Edit3, Calendar, CreditCard as CreditCardIcon } from 'lucide-react';
 
 export const ExpenseCard = ({ expense, onEdit, onDelete }) => {
   return (
@@ -30,6 +30,13 @@ export const ExpenseCard = ({ expense, onEdit, onDelete }) => {
             {expense.eventName && (
               <Badge variant="purple" className="text-[10px] py-0 px-2">
                 {expense.eventName}
+              </Badge>
+            )}
+
+            {expense.paymentMode === 'CREDIT_CARD' && (
+              <Badge variant="warning" className="text-[10px] py-0 px-2 inline-flex items-center gap-1">
+                <CreditCardIcon size={10} />
+                {expense.creditCardName || 'Credit Card'}
               </Badge>
             )}
           </div>
